@@ -81,8 +81,8 @@ const SCENE_THEME_CONFIG: Record<SceneTheme, ScenePalette> = {
     background: "#F5F7FA",
     floor: { base: "#DDE6F0", accent: "#B9C9DE", glow: "#FF8A1F" },
     lane: { base: "#B7C8E3", glow: "#FF8A1F", accent: "#2563EB" },
-    client: { body: "#D9E0E8", panel: "#AEB8C5", screen: "#DFF4FF", accent: "#FF8A1F", detail: "#475569" },
-    server: { body: "#D9E0E8", panel: "#AEB8C5", screen: "#DFF4FF", led: "#FF8A1F", ledAccent: "#22B981" },
+    client: { body: "#E8EDF2", panel: "#5B7FA6", screen: "#38BDF8", accent: "#FF8A1F", detail: "#64748B" },
+    server: { body: "#2D3F55", panel: "#3D5470", screen: "#38BDF8", led: "#FBBF24", ledAccent: "#34D399" },
     httpRequest: { body: "#FF8A1F", panel: "#FFE8D1", text: "#0F172A" },
     httpResponse: { body: "#22B981", panel: "#D7F8E5", text: "#0F172A" },
     tcp: { body: "#2563EB", cabin: "#1D4ED8", glow: "#FF8A1F", wheel: "#334155" },
@@ -106,8 +106,8 @@ function SceneLabel({ text, position, active, visible = true }: { text: string; 
   if (!visible) return null;
 
   return (
-    <Html position={position} center style={{ pointerEvents: "none", opacity: active ? 1 : 0.56, transition: "opacity 180ms ease" }}>
-      <span className="rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.24em] text-[var(--text)] shadow-[0_8px_18px_rgba(15,23,42,0.08)] backdrop-blur-sm">
+    <Html position={position} center style={{ pointerEvents: "none", opacity: active ? 1 : 0.38, transition: "opacity 200ms ease" }}>
+      <span className="rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-1.5 py-0.5 text-[7.5px] font-semibold uppercase tracking-[0.2em] text-[var(--text)] shadow-[0_4px_10px_rgba(15,23,42,0.1)] backdrop-blur-sm">
         {text}
       </span>
     </Html>
@@ -157,6 +157,7 @@ function ClientComputer({ highlighted, dimmed, theme }: { highlighted: boolean; 
   const ref = useRef<Group>(null);
   const powerLight = useRef<Mesh>(null);
   const intensity = highlighted ? 1.2 : dimmed ? 0.5 : 0.85;
+  const SCALE = 1.1;
 
   useFrame((state) => {
     if (!ref.current) return;
@@ -171,7 +172,7 @@ function ClientComputer({ highlighted, dimmed, theme }: { highlighted: boolean; 
   });
 
   return (
-    <group ref={ref} scale={[1.24, 1.24, 1.24]}>
+    <group ref={ref} scale={[SCALE, SCALE, SCALE]}>
       <mesh castShadow receiveShadow position={[0, 1.08, 0]}>
         <boxGeometry args={[2.2, 1.25, 0.24]} />
         <meshPhysicalMaterial color={style.body} emissive={style.panel} emissiveIntensity={intensity * 0.55} metalness={0.45} roughness={0.24} clearcoat={0.18} clearcoatRoughness={0.35} />
@@ -219,7 +220,7 @@ function HttpPackage({ highlighted, dimmed, theme, variant }: { highlighted: boo
   const subLabels = isRequest ? ["Headers", "Body", "Cookies"] : ["Headers", "Body", "Status"];
 
   return (
-    <group rotation={[0.22, 0.22, -0.12]} scale={highlighted ? 1.28 : 1.2}>
+    <group rotation={[0.22, 0.22, -0.12]} scale={highlighted ? 1.25 : 1.15}>
       <mesh castShadow receiveShadow>
         <boxGeometry args={[1.45, 1.1, 0.9]} />
         <meshPhysicalMaterial color={style.body} emissive={style.body} emissiveIntensity={glow * 0.55} metalness={0.35} roughness={0.16} clearcoat={0.18} clearcoatRoughness={0.3} />
@@ -257,7 +258,7 @@ function TcpVehicle({ highlighted, dimmed, theme, cargo }: { highlighted: boolea
   const cargoStyle = cargo === "request" ? SCENE_THEME_CONFIG[theme].httpRequest : cargo === "response" ? SCENE_THEME_CONFIG[theme].httpResponse : null;
 
   return (
-    <group scale={highlighted ? 1.34 : 1.24} rotation={[0.12, 0.32, 0]}>
+    <group scale={highlighted ? 1.25 : 1.15} rotation={[0.12, 0.32, 0]}>
       <mesh castShadow receiveShadow>
         <boxGeometry args={[2.2, 0.65, 1.05]} />
         <meshPhysicalMaterial color={style.body} emissive={style.cabin} emissiveIntensity={0.22 * intensity} metalness={0.68} roughness={0.18} clearcoat={0.3} clearcoatRoughness={0.25} />
@@ -331,7 +332,7 @@ function ServerComputer({ highlighted, dimmed, theme }: { highlighted: boolean; 
   });
 
   return (
-    <group ref={ref} scale={[1.18, 1.18, 1.18]}>
+    <group ref={ref} scale={[1.05, 1.05, 1.05]}>
       <mesh castShadow receiveShadow position={[0, 1.15, 0]}>
         <boxGeometry args={[2.8, 1.7, 0.78]} />
         <meshPhysicalMaterial color={style.body} emissive={style.panel} emissiveIntensity={intensity * 0.7} metalness={0.68} roughness={0.2} clearcoat={0.12} clearcoatRoughness={0.3} />
@@ -397,16 +398,13 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
   const lastStepRef = useRef<number>(0);
   const lastPhaseRef = useRef<AnimationPhase>(0);
 
-  const clientPos = [-4.1, 0.15, 0] as [number, number, number];
-  const serverPos = [4.1, 0.15, 0] as [number, number, number];
+  const clientPos = [-5.2, 0.15, 0] as [number, number, number];
+  const serverPos = [5.2, 0.15, 0] as [number, number, number];
 
   useFrame((state) => {
     if (!groupRef.current) return;
-    if (!isPlaying) {
-      groupRef.current.rotation.y = 0.3;
-      groupRef.current.rotation.x = 0.15;
-      return;
-    }
+
+    if (!isPlaying) return;
 
     const { phase, phaseProgress } = getPhaseInfo(state.clock.elapsedTime);
     if (phase !== lastPhaseRef.current) {
@@ -419,9 +417,9 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
       }
     }
 
-    const clientX = clientPos[0] + 1.25;
-    const serverX = serverPos[0] - 1.25;
-    const vehicleStartX = clientPos[0] + 0.75;
+    const clientX = clientPos[0] + 1.6;
+    const serverX = serverPos[0] - 1.6;
+    const vehicleStartX = clientPos[0] + 0.8;
 
     let vehicleX = vehicleStartX;
     const vehicleY = 1.05 + Math.sin(state.clock.elapsedTime * 2.8) * 0.04;
@@ -481,13 +479,7 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
       responseRef.current.rotation.set(0.22, 0.22, -0.12);
     }
 
-    if (autoRotate) {
-      groupRef.current.rotation.y = 0.3 + Math.sin(state.clock.elapsedTime * 0.5) * 0.28;
-      groupRef.current.rotation.x = 0.15 + Math.sin(state.clock.elapsedTime * 0.7) * 0.12;
-    } else {
-      groupRef.current.rotation.y = 0.3;
-      groupRef.current.rotation.x = 0.15;
-    }
+    // no auto-rotation — camera stays fixed, user controls orbit manually
   });
 
   useEffect(() => {
@@ -498,8 +490,8 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
       orbitRef.current.enableRotate = true;
       orbitRef.current.enablePan = true;
       orbitRef.current.enableZoom = true;
-      orbitRef.current.minDistance = 8;
-      orbitRef.current.maxDistance = 20;
+      orbitRef.current.minDistance = 10;
+      orbitRef.current.maxDistance = 28;
       orbitRef.current.minPolarAngle = Math.PI / 3.6;
       orbitRef.current.maxPolarAngle = Math.PI / 1.9;
       orbitRef.current.maxAzimuthAngle = Math.PI / 3;
@@ -511,7 +503,7 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
   const isDimmed = Boolean(hoveredObject);
   const clientHighlighted = hoveredObject === "client" || (!hoveredObject && (animationPhase === 0 || animationPhase === 5));
   const serverHighlighted = hoveredObject === "server" || (!hoveredObject && (animationPhase === 3 || animationPhase === 4));
-  const laneLength = Math.abs(serverPos[0] - clientPos[0]) - 0.4;
+  const laneLength = Math.abs(serverPos[0] - clientPos[0]) + 1.2;
 
   const palette = SCENE_THEME_CONFIG[theme];
 
@@ -540,8 +532,8 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
           <boxGeometry args={[laneLength * 0.92, 0.04, 0.06]} />
           <meshStandardMaterial color={palette.lane.accent} emissive={palette.lane.accent} emissiveIntensity={0.25} transparent opacity={0.6} roughness={0.35} metalness={0.2} />
         </mesh>
-        {[...Array(5)].map((_, index) => (
-          <mesh key={`stripe-${index}`} position={[(index - 2) * 1.3, 0.03, 0]}>
+        {[...Array(9)].map((_, index) => (
+          <mesh key={`stripe-${index}`} position={[(index - 4) * 1.3, 0.03, 0]}>
             <boxGeometry args={[0.5, 0.02, 0.06]} />
             <meshStandardMaterial color={palette.lane.base} emissive={palette.lane.glow} emissiveIntensity={0.35} transparent opacity={0.7} roughness={0.4} />
           </mesh>
@@ -561,7 +553,7 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
         >
           <ClientComputer highlighted={clientHighlighted} dimmed={isDimmed && hoveredObject !== "client"} theme={theme} />
         </HoverCard>
-        <SceneLabel text="CLIENT" position={[0, 2.05, 0]} active={hoveredObject === "client" || clientHighlighted} />
+        <SceneLabel text="CLIENT" position={[0, 1.65, 0]} active={hoveredObject === "client" || clientHighlighted} />
       </group>
 
       <group position={[0, 0, 0]}>
@@ -627,7 +619,7 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
               cargo={animationPhase === 2 ? "request" : animationPhase === 4 ? "response" : null}
             />
           </group>
-          <SceneLabel text="TCP" position={[0, 1.55, 0]} active={hoveredObject === "tcp" || (!hoveredObject && [1, 2, 4].includes(animationPhase))} />
+          <SceneLabel text="TCP" position={[0, 1.45, 0]} active={hoveredObject === "tcp" || (!hoveredObject && [1, 2, 4].includes(animationPhase))} />
         </HoverCard>
       </group>
 
@@ -644,7 +636,7 @@ function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange 
         >
           <ServerComputer highlighted={serverHighlighted} dimmed={isDimmed && hoveredObject !== "server"} theme={theme} />
         </HoverCard>
-        <SceneLabel text="SERVER" position={[0, 2.35, 0]} active={hoveredObject === "server" || serverHighlighted} />
+        <SceneLabel text="SERVER" position={[0, 1.9, 0]} active={hoveredObject === "server" || serverHighlighted} />
       </group>
 
 
@@ -681,8 +673,8 @@ export function EducationScene({
 
   return (
     <div className="w-full overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--panel-strong)] shadow-[0_20px_70px_rgba(15,23,42,0.18)]">
-      <div className="h-[580px] w-full">
-        <Canvas camera={{ position: [0, 2.35, 12], fov: 30 }}>
+      <div className="h-[620px] w-full">
+        <Canvas camera={{ position: [0, 3.2, 16], fov: 32 }}>
           <SceneContent
             isPlaying={isPlaying}
             theme={theme}
@@ -692,18 +684,18 @@ export function EducationScene({
           />
         </Canvas>
       </div>
-      <div className="border-t border-[var(--border)] bg-[var(--panel)] px-3 py-3">
-        <div className="mb-2 flex items-center justify-between gap-3 text-[10px] uppercase tracking-[0.26em] text-[var(--text-soft)]">
-          <span>Animation timeline</span>
-          <span className="text-[var(--text)]">Step {activeStep + 1} of {TIMELINE_STEPS.length}</span>
+      <div className="border-t border-[var(--border)] bg-[var(--panel)] px-3 py-1.5">
+        <div className="mb-1 flex items-center justify-between gap-3 text-[9px] uppercase tracking-[0.22em] text-[var(--text-soft)]">
+          <span>Timeline</span>
+          <span className="text-[var(--text)]">{activeStep + 1} / {TIMELINE_STEPS.length}</span>
         </div>
-        <div className="grid gap-2 md:grid-cols-5">
+        <div className="grid gap-1 md:grid-cols-5">
           {TIMELINE_STEPS.map((step, index) => (
             <div
               key={step.label}
-              className={`rounded-2xl border px-2.5 py-2 text-xs transition ${index === activeStep ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)] shadow-[0_8px_24px_rgba(255,122,0,0.12)]" : "border-transparent bg-[var(--panel-soft)] text-[var(--text-soft)]"}`}
+              className={`rounded-lg border px-1.5 py-1 text-[9.5px] transition ${index === activeStep ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)] shadow-[0_4px_14px_rgba(255,122,0,0.1)]" : "border-transparent bg-[var(--panel-soft)] text-[var(--text-soft)]"}`}
             >
-              <p className="font-semibold">{index + 1}. {step.label}</p>
+              <p className="font-semibold leading-tight">{index + 1}. {step.label}</p>
             </div>
           ))}
         </div>

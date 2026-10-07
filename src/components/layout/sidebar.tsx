@@ -1,5 +1,6 @@
 import { BookOpenText, Settings, Sparkles, ChevronRight, Globe, Server, Box, Cloud, Database, Cpu, Layers } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
+import { useRouter } from "next/navigation"
 
 import type { Chapter } from "@/types";
 
@@ -29,9 +30,49 @@ const DEFAULT_SECTIONS: Section[] = [
       { id: "websocket", title: "WebSocket" },
     ],
   },
-  { id: "browser", label: "Browser", icon: Cpu, children: [{ id: "rendering", title: "Rendering" }] },
-  { id: "react", label: "React", icon: Layers, children: [{ id: "components", title: "Components" }, { id: "hooks", title: "Hooks" }] },
-  { id: "backend", label: "Backend", icon: Server, children: [{ id: "api", title: "APIs" }] },
+  { id: "browser", label: "Browser", icon: Cpu, children: [
+    { id: "browser-page-load", title: "How Browser Loads a Web Page" },
+    { id: "browser-dom", title: "DOM" },
+    { id: "browser-cssom", title: "CSSOM" },
+    { id: "browser-render-tree", title: "Render Tree" },
+    { id: "browser-layout-reflow", title: "Layout / Reflow" },
+    { id: "browser-paint-compositing", title: "Paint & Compositing" },
+    { id: "browser-js-engine", title: "JavaScript Engine / V8" },
+    { id: "browser-event-loop", title: "Browser Event Loop" },
+    { id: "browser-storage", title: "Browser Storage" },
+    { id: "browser-web-workers", title: "Web Workers" },
+    { id: "browser-cache", title: "Browser Cache" },
+  ] },
+  { id: "react", label: "React", icon: Layers, children: [
+    { id: "react-components", title: "Components" },
+    { id: "react-props-state", title: "Props & State" },
+    { id: "react-virtual-dom", title: "Virtual DOM" },
+    { id: "react-reconciliation", title: "Reconciliation" },
+    { id: "react-rendering", title: "Rendering & Re-rendering" },
+    { id: "react-fiber", title: "React Fiber" },
+    { id: "react-hooks", title: "Hooks" },
+    { id: "react-event-handling", title: "Event Handling" },
+    { id: "react-context", title: "Context API" },
+    { id: "react-redux", title: "Redux / Global State" },
+    { id: "react-query", title: "React Query / Server State" },
+    { id: "react-client-routing", title: "Client-side Routing" },
+  ] },
+  { id: "backend", label: "Backend", icon: Server, children: [
+    { id: "backend-node-runtime", title: "Node.js Runtime" },
+    { id: "backend-node-event-loop", title: "Node.js Event Loop" },
+    { id: "backend-api-request", title: "API Request Flow" },
+    { id: "backend-authentication", title: "Authentication" },
+    { id: "backend-authorization", title: "Authorization" },
+    { id: "backend-database-query", title: "Database Query Flow" },
+    { id: "backend-connection-pool", title: "Connection Pool" },
+    { id: "backend-redis-cache", title: "Redis / Caching" },
+    { id: "backend-file-upload", title: "File Upload" },
+    { id: "backend-background-jobs", title: "Background Jobs" },
+    { id: "backend-message-queue", title: "Message Queue" },
+    { id: "backend-microservices", title: "Microservices" },
+    { id: "backend-websocket", title: "WebSocket Backend" },
+    { id: "backend-rate-limiting", title: "Rate Limiting" },
+  ] },
   { id: "databases", label: "Databases", icon: Database },
   { id: "aws", label: "AWS", icon: Cloud },
   { id: "docker", label: "Docker", icon: Box },
@@ -39,27 +80,68 @@ const DEFAULT_SECTIONS: Section[] = [
   { id: "system-design", label: "System Design", icon: Cpu },
 ];
 
+const ROUTES: Record<string, string> = {
+  http: "/",
+  https: "/https",
+  tcp: "/tcp",
+  udp: "/udp",
+  dns: "/dns",
+  websocket: "/websocket",
+  "browser-page-load": "/learn/browser-page-load",
+  "browser-dom": "/learn/browser-dom",
+  "browser-cssom": "/learn/browser-cssom",
+  "browser-render-tree": "/learn/browser-render-tree",
+  "browser-layout-reflow": "/learn/browser-layout-reflow",
+  "browser-paint-compositing": "/learn/browser-paint-compositing",
+  "browser-js-engine": "/learn/browser-js-engine",
+  "browser-event-loop": "/learn/browser-event-loop",
+  "browser-storage": "/learn/browser-storage",
+  "browser-web-workers": "/learn/browser-web-workers",
+  "browser-cache": "/learn/browser-cache",
+  "react-components": "/learn/react-components",
+  "react-props-state": "/learn/react-props-state",
+  "react-virtual-dom": "/learn/react-virtual-dom",
+  "react-reconciliation": "/learn/react-reconciliation",
+  "react-rendering": "/learn/react-rendering",
+  "react-fiber": "/learn/react-fiber",
+  "react-hooks": "/learn/react-hooks",
+  "react-event-handling": "/learn/react-event-handling",
+  "react-context": "/learn/react-context",
+  "react-redux": "/learn/react-redux",
+  "react-query": "/learn/react-query",
+  "react-client-routing": "/learn/react-client-routing",
+  "backend-node-runtime": "/learn/backend-node-runtime",
+  "backend-node-event-loop": "/learn/backend-node-event-loop",
+  "backend-api-request": "/learn/backend-api-request",
+  "backend-authentication": "/learn/backend-authentication",
+  "backend-authorization": "/learn/backend-authorization",
+  "backend-database-query": "/learn/backend-database-query",
+  "backend-connection-pool": "/learn/backend-connection-pool",
+  "backend-redis-cache": "/learn/backend-redis-cache",
+  "backend-file-upload": "/learn/backend-file-upload",
+  "backend-background-jobs": "/learn/backend-background-jobs",
+  "backend-message-queue": "/learn/backend-message-queue",
+  "backend-microservices": "/learn/backend-microservices",
+  "backend-websocket": "/learn/backend-websocket",
+  "backend-rate-limiting": "/learn/backend-rate-limiting",
+};
+
 export function Sidebar({ chapters }: SidebarProps) {
+  const router = useRouter();
   // derive initial from localStorage or active chapter
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    let nextExpanded: string | null = null;
+    const active = chapters.find((chapter) => chapter.isActive);
+    const activeParent = active && DEFAULT_SECTIONS.find((section) => section.children?.some((child) => child.id === active.id));
+    let nextExpanded: string | null = activeParent?.id ?? null;
     try {
       const raw = window.localStorage.getItem("conceptverse-sidebar-expanded");
-      if (raw) nextExpanded = raw;
+      if (!nextExpanded && raw) nextExpanded = raw;
     } catch {
       /* ignore */
-    }
-
-    if (!nextExpanded) {
-      const active = chapters.find((c) => c.isActive);
-      if (active) {
-        const parent = DEFAULT_SECTIONS.find((s) => s.children?.some((ch) => ch.id === active.id));
-        if (parent) nextExpanded = parent.id;
-      }
     }
 
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -130,6 +212,7 @@ export function Sidebar({ chapters }: SidebarProps) {
                     return (
                       <button
                         key={child.id}
+                        onClick={() => ROUTES[child.id] && router.push(ROUTES[child.id])}
                         className={`flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-all duration-200 ${
                           isActive
                             ? "bg-[var(--brand-soft)] text-[var(--brand)] border-l-2 border-[var(--brand)]/80 pl-3"

@@ -1,4 +1,5 @@
 import type { Chapter } from "@/types";
+import { learningLessons } from "@/data/learning-lessons";
 
 export const chapters: Chapter[] = [
   {
@@ -11,10 +12,17 @@ export const chapters: Chapter[] = [
   },
   {
     id: "tcp",
-    title: "TCP Handshakes",
+    title: "TCP - Reliable Delivery",
     category: "Transport",
     duration: "10 min",
-    progress: 64,
+    progress: 0,
+  },
+  {
+    id: "udp",
+    title: "UDP - Lightweight Datagrams",
+    category: "Transport",
+    duration: "8 min",
+    progress: 0,
   },
   {
     id: "dns",
@@ -37,4 +45,25 @@ export const chapters: Chapter[] = [
     duration: "18 min",
     progress: 12,
   },
+  {
+    id: "https",
+    title: "HTTPS - Secure Communication",
+    category: "Security",
+    duration: "16 min",
+    progress: 0,
+  },
+  {
+    id: "websocket",
+    title: "WebSocket - Live Communication",
+    category: "Application Protocol",
+    duration: "10 min",
+    progress: 0,
+  },
+  ...learningLessons.map((lesson) => ({
+    id: lesson.id,
+    title: lesson.title,
+    category: lesson.section,
+    duration: "8 min",
+    progress: 0,
+  })),
 ];

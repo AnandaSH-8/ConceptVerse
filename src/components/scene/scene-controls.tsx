@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Pause, Play, RotateCcw, RotateCw, StepForward } from "lucide-react";
+import { Camera, Pause, Play, RefreshCw, StepForward } from "lucide-react";
 
 type SceneControlsProps = {
   isPlaying: boolean;
@@ -13,35 +13,38 @@ type SceneControlsProps = {
 
 export function SceneControls({
   isPlaying,
-  autoRotate,
   onTogglePlay,
   onReplay,
   onResetCamera,
+  autoRotate,
   onToggleAutoRotate,
 }: SceneControlsProps) {
-  const buttonClass =
-    "inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)] transition hover:border-[var(--brand)]/50 hover:text-[var(--brand)]";
+  const btn =
+    "inline-flex items-center justify-center gap-1 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--text)] transition hover:border-[var(--brand)]/50 hover:text-[var(--brand)]";
 
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--panel-strong)] p-1.5 shadow-[0_8px_20px_rgba(15,23,42,0.12)]">
-      <button type="button" onClick={onTogglePlay} className={buttonClass}>
-        {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+    <div className="flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--panel-strong)] p-1 shadow-[0_4px_14px_rgba(15,23,42,0.1)]">
+      <button type="button" onClick={onTogglePlay} className={btn}>
+        {isPlaying ? (
+          <Pause className="h-3.5 w-3.5" />
+        ) : (
+          <Play className="h-3.5 w-3.5" />
+        )}
         {isPlaying ? "Pause" : "Play"}
       </button>
-
-      <button type="button" onClick={onReplay} className={buttonClass}>
-        <StepForward className="h-4 w-4" />
+      <button type="button" onClick={onReplay} className={btn}>
+        <StepForward className="h-3.5 w-3.5" />
         Replay
       </button>
-
-      <button type="button" onClick={onResetCamera} className={buttonClass}>
-        <Camera className="h-4 w-4" />
+      <button type="button" onClick={onResetCamera} className={btn}>
+        <Camera className="h-3.5 w-3.5" />
         Reset Camera
       </button>
-
-      <button type="button" onClick={onToggleAutoRotate} className={buttonClass}>
-        {autoRotate ? <RotateCw className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-        {autoRotate ? "Auto Rotate" : "Manual"}
+      <button type="button" onClick={onToggleAutoRotate} className={btn}>
+        <RefreshCw
+          className={`h-3.5 w-3.5 ${autoRotate ? "animate-spin" : ""}`}
+        />
+        Auto-Rotate
       </button>
     </div>
   );
