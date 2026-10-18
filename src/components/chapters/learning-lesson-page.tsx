@@ -24,7 +24,7 @@ const SceneControls = dynamic(
 );
 
 export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const router = useRouter();
   const [playing, setPlaying] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
@@ -79,7 +79,7 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300">
-      <TopNav theme={theme} onToggleTheme={toggleTheme} />
+      <TopNav />
       <div className="mx-auto flex max-w-[1600px] flex-1 flex-col lg:flex-row">
         <Sidebar chapters={lessonChapters} />
         <main className="flex-1 px-5 py-6 lg:px-8 lg:py-8">

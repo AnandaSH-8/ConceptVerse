@@ -1,13 +1,6 @@
-import { Search, Sparkles } from "lucide-react";
+import { MoonStar, Search, Sparkles } from "lucide-react";
 
-import { ThemeToggle } from "@/components/ui/theme-toggle";
-
-type TopNavProps = {
-  theme: "dark" | "light";
-  onToggleTheme: () => void;
-};
-
-export function TopNav({ theme, onToggleTheme }: TopNavProps) {
+export function TopNav() {
   return (
     <header className="border-b border-[var(--border)] bg-[var(--panel-strong)]/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-6 py-4 lg:px-8">
@@ -29,7 +22,10 @@ export function TopNav({ theme, onToggleTheme }: TopNavProps) {
           />
         </div>
 
-        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 py-2 text-xs font-medium text-[var(--text-soft)]" aria-label="Dark mode enabled">
+          <MoonStar className="h-4 w-4 text-[var(--brand)]" />
+          <span>Dark mode</span>
+        </div>
       </div>
     </header>
   );

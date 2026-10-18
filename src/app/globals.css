@@ -18,24 +18,6 @@
   --shadow-soft: rgba(15, 23, 42, 0.25);
 }
 
-html[data-theme="light"] {
-  --bg: #f7f3ee;
-  --bg-strong: #f2e9e0;
-  --panel: rgba(255, 255, 255, 0.72);
-  --panel-soft: rgba(255, 255, 255, 0.7);
-  --panel-strong: rgba(255, 255, 255, 0.9);
-  --panel-elevated: rgba(255, 247, 238, 0.9);
-  --text: #1f2937;
-  --text-soft: #475569;
-  --border: rgba(100, 116, 139, 0.18);
-  --brand: #ff7a00;
-  --brand-strong: #ff9a2f;
-  --brand-soft: rgba(255, 122, 0, 0.12);
-  --secondary: #4f46e5;
-  --button-text: #fff7ed;
-  --shadow-soft: rgba(148, 163, 184, 0.2);
-}
-
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--text);

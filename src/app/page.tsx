@@ -16,7 +16,7 @@ import { useTheme } from "@/hooks/use-theme";
 import { httpChapterTabs } from "@/app/http-chapter";
 
 export default function Home() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const [isPlaying, setIsPlaying] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
   const [sceneKey, setSceneKey] = useState(0);
@@ -26,7 +26,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] transition-colors duration-300">
-      <TopNav theme={theme} onToggleTheme={toggleTheme} />
+      <TopNav />
 
       <div className="mx-auto flex max-w-[1600px] flex-1 flex-col lg:flex-row">
         <Sidebar chapters={chapters} />
