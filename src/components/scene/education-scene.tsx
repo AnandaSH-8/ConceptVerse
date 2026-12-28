@@ -1,705 +1,478 @@
 "use client";
 
-import { Html, OrbitControls, Text } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MathUtils, Vector3, type Group, type Mesh } from "three";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { MathUtils, Vector3, type Group } from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 
-import { TooltipCard } from "@/components/ui/tooltip-card";
+import type { NetworkStep } from "@/data/network-steps";
+import { NetworkMessage } from "./network-message";
+import type { ThemeMode } from "@/hooks/use-theme";
+import { SceneControls } from "./scene-controls";
+import { FitView } from "./fit-view";
+import { Certificate, Computer, Envelope, Padlock, ServerRack, Stand, TrafficKey } from "./http-models";
 
-type SceneTheme = "dark" | "light";
-type SceneObjectId = "client" | "http" | "tcp" | "server";
-type AnimationPhase = 0 | 1 | 2 | 3 | 4 | 5;
-
-type ScenePalette = {
-  background: string;
-  floor: { base: string; accent: string; glow: string };
-  lane: { base: string; glow: string; accent: string };
-  client: { body: string; panel: string; screen: string; accent: string; detail: string };
-  server: { body: string; panel: string; screen: string; led: string; ledAccent: string };
-  httpRequest: { body: string; panel: string; text: string };
-  httpResponse: { body: string; panel: string; text: string };
-  tcp: { body: string; cabin: string; glow: string; wheel: string }; 
-  lighting: { hemiSky: string; hemiGround: string; key: string; dir: string; ambient: number; pointA: string; pointB: string };
+const httpObjects = {
+  client: {
+    label: "Client",
+    description: "The browser on your computer sends the request. It reads the status, interprets the returned HTML and draws the page.",
+  },
+  server: {
+    label: "Server",
+    description: "A web server listens for connections. It routes the request to a file or an application and builds an HTTP response.",
+  },
+  tcp: {
+    label: "TCP",
+    description: "TCP delivers an ordered stream of bytes. It tracks acknowledgments and retransmits missing data. The line represents a logical connection.",
+  },
+  request: {
+    label: "Request",
+    description: "GET / asks for the home page. The envelope represents one HTTP message, which can travel in several TCP segments.",
+  },
+  response: {
+    label: "Response",
+    description: "The 200 OK status indicates success. The headers describe the content, and the response body carries the page.",
+  },
+  hello: {
+    label: "ClientHello",
+    description: "The first TLS message lists options the client can use. In this TLS 1.3 example it also carries a public key share.",
+  },
+  certificate: {
+    label: "Certificate",
+    description: "A trusted certificate links a hostname to a public key. The browser also checks the handshake signature to verify control of the private key.",
+  },
+  keys: {
+    label: "Traffic keys",
+    description: "The gold keys appear at each end because both sides derive their keys independently from shared secrets and the handshake transcript.",
+  },
+  tls: {
+    label: "TLS",
+    description: "Transport Layer Security protects HTTP content against reading and tampering in transit. Network addresses and timing can still be visible.",
+  },
 };
 
-const TIMELINE_STEPS = [
-  { label: "Create Request", description: "Client generates the HTTP request package." },
-  { label: "TCP Transport", description: "TCP moves the request package along the transport lane." },
-  { label: "Server Processing", description: "Server receives the request and processes it." },
-  { label: "Response", description: "Server builds the response and hands it back to TCP." },
-  { label: "Client Receives", description: "TCP returns the response and the client receives it." },
-] as const;
+type ObjectId = keyof typeof httpObjects | "packet";
+type Step = ExchangeStep | NetworkStep;
+export type ExchangeStep = {
+  title: string;
+  detail: string;
+  object: keyof typeof httpObjects;
+  motion?: "send" | "return" | "verify" | "prepare";
+  protected?: boolean;
+};
 
-const ANIMATION_PHASE_DURATIONS = [1.4, 1.6, 2.4, 1.6, 2.0, 1.0] as const;
-const ANIMATION_LOOP_DURATION = ANIMATION_PHASE_DURATIONS.reduce((sum, duration) => sum + duration, 0);
+export type ExchangeProps = {
+  theme?: ThemeMode;
+};
 
-function getPhaseInfo(elapsed: number) {
-  const time = elapsed % ANIMATION_LOOP_DURATION;
-  let accumulated = 0;
-  for (let index = 0; index < ANIMATION_PHASE_DURATIONS.length; index += 1) {
-    const duration = ANIMATION_PHASE_DURATIONS[index];
-    if (time < accumulated + duration) {
-      return {
-        phase: index as AnimationPhase,
-        phaseProgress: (time - accumulated) / duration,
-        globalTime: time,
-      };
+const httpSteps: ExchangeStep[] = [
+  {
+    title: "Create a request",
+    detail: "The browser prepares a GET / request for the home page. The orange envelope represents the HTTP message.",
+    object: "request",
+    motion: "prepare",
+  },
+  {
+    title: "Send the request over TCP",
+    detail: "TCP carries the request bytes to the server in order. One HTTP message can span several TCP segments.",
+    object: "request",
+    motion: "send",
+  },
+  {
+    title: "Process the request",
+    detail: "The server reads GET /, finds the home page and prepares a response with the status 200 OK.",
+    object: "server",
+  },
+  {
+    title: "Send the response",
+    detail: "The green envelope carries the status, headers and page content back over the same TCP connection.",
+    object: "response",
+    motion: "return",
+  },
+  {
+    title: "Display the page",
+    detail: "The browser reads the successful response and draws the page. The connection can carry more requests.",
+    object: "client",
+  },
+];
+
+type Inspection = {
+  focus: ObjectId | null;
+  describe: (id: ObjectId) => { label: string; description: string };
+  hover: (id: ObjectId | null) => void;
+  select: (id: ObjectId) => void;
+};
+
+function Inspectable({ id, inspection, children }: {
+  id: ObjectId;
+  inspection: Inspection;
+  children: ReactNode;
+}) {
+  return (
+    <group
+      onPointerOver={event => { event.stopPropagation(); inspection.hover(id); }}
+      onPointerOut={() => inspection.hover(null)}
+      onClick={event => {
+        event.stopPropagation();
+        if (event.delta < 5) inspection.select(id);
+      }}
+    >
+      {children}
+    </group>
+  );
+}
+
+// Keep labels in the page's focus order and outside the canvas pointer handlers.
+// Project the anchor points each frame so labels follow the camera at a fixed font size.
+function LabelPositions({ layer }: { layer: RefObject<HTMLDivElement | null> }) {
+  const point = useRef(new Vector3());
+  useFrame(({ camera, size }) => {
+    const labels = layer.current;
+    if (!labels) return;
+    camera.updateMatrixWorld();
+    for (const node of labels.children) {
+      const label = node as HTMLElement;
+      const above = label.dataset.above === "true";
+      const x = Number(label.dataset.x);
+      const y = above ? 1.85 : x ? -1.98 : -1.1;
+      const p = point.current.set(x, y, 0).project(camera);
+      const left = (1 + p.x) * size.width / 2;
+      const top = (1 - p.y) * size.height / 2 + (above ? -30 : x === 0 && size.width < 390 ? 52 : 30);
+      const position = `translate3d(${Math.round(left)}px,${Math.round(top)}px,0) translate(-50%,-50%)`;
+      if (label.style.transform !== position) label.style.setProperty("transform", position);
     }
-    accumulated += duration;
+  });
+  return null;
+}
+
+function Label({ id, text, x = 0, above = false, active, inspection }: {
+  id: ObjectId;
+  text: ReactNode;
+  x?: number;
+  above?: boolean;
+  active: boolean;
+  inspection: Inspection;
+}) {
+  const focused = inspection.focus === id;
+  return (
+    <button
+      type="button"
+      data-x={x}
+      data-above={above}
+      aria-label={`Inspect ${inspection.describe(id).label}`}
+      onPointerEnter={event => { if (event.pointerType === "mouse") inspection.hover(id); }}
+      onPointerLeave={() => inspection.hover(null)}
+      onFocus={event => { if (event.currentTarget.matches(":focus-visible")) inspection.hover(id); }}
+      onBlur={() => inspection.hover(null)}
+      onClick={() => inspection.select(id)}
+      className="pointer-events-auto absolute top-0 left-0 whitespace-nowrap rounded-lg border bg-[var(--panel-strong)] px-2 py-1.5 text-sm font-semibold shadow-sm sm:px-3 sm:text-base"
+      style={{
+        borderColor: focused || active ? "var(--brand)" : "var(--border)",
+        color: focused ? "var(--brand)" : "var(--text)",
+      }}
+    >
+      {text}
+    </button>
+  );
+}
+
+const secondsPerStep = 5.6;
+const endpoint = 4.55;
+const travel = 1.98;
+
+function Message({ step, playing, onAdvance, inspection }: {
+  step: Step;
+  playing: boolean;
+  onAdvance: () => void;
+  inspection: Inspection;
+}) {
+  const moving = useRef<Group>(null);
+  const elapsed = useRef(0);
+
+  useFrame((_, delta) => {
+    if (playing && elapsed.current < secondsPerStep) {
+      elapsed.current += Math.min(delta, 0.1);
+      if (elapsed.current >= secondsPerStep) onAdvance();
+    }
+
+    if (!moving.current || !("object" in step)) return;
+    const { object, motion } = step;
+    const progress = MathUtils.smoothstep(elapsed.current, 0.4, secondsPerStep - 0.7);
+    const direction = motion === "return" ? -1 : 1;
+    const inTransit = motion === "send" || motion === "return";
+    let x = 0;
+    if (inTransit) x = direction * MathUtils.lerp(-travel, travel, progress);
+    if (motion === "verify" || motion === "prepare") x = -travel;
+    moving.current.position.x = x;
+    moving.current.position.y = 0.38 + (inTransit ? Math.sin(progress * Math.PI) * 0.52 : 0);
+    const appear = motion === "prepare" || object === "keys" || object === "tls";
+    const scale = appear ? 0.85 + 0.15 * MathUtils.smoothstep(elapsed.current, 0, 0.85) : 1;
+    moving.current.scale.setScalar(inspection.focus === object ? 1.08 : scale);
+    moving.current.rotation.y = inTransit ? Math.sin(progress * Math.PI * 2) * 0.25 : 0;
+  });
+
+  if ("model" in step) {
+    return (
+      <Inspectable id="packet" inspection={inspection}>
+        <NetworkMessage step={step} elapsed={elapsed} />
+      </Inspectable>
+    );
   }
 
-  return {
-    phase: 0 as AnimationPhase,
-    phaseProgress: 0,
-    globalTime: 0,
-  };
-}
-
-function getTimelineStep(phase: AnimationPhase) {
-  if (phase === 0) return 0;
-  if (phase === 1 || phase === 2) return 1;
-  if (phase === 3) return 2;
-  if (phase === 4) return 3;
-  return 4;
-}
-
-const SCENE_THEME_CONFIG: Record<SceneTheme, ScenePalette> = {
-  dark: {
-    background: "#050A14",
-    floor: { base: "#122138", accent: "#1F3A63", glow: "#FF8A1F" },
-    lane: { base: "#163A66", glow: "#FF8A1F", accent: "#4F8CFF" },
-    client: { body: "#263449", panel: "#3A4A60", screen: "#7DD3FC", accent: "#FF8A1F", detail: "#AFC8E9" },
-    server: { body: "#263449", panel: "#3A4A60", screen: "#7DD3FC", led: "#FF8A1F", ledAccent: "#34D399" },
-    httpRequest: { body: "#FF8A1F", panel: "#FFDCC2", text: "#111827" },
-    httpResponse: { body: "#34D399", panel: "#D3FAE2", text: "#0F172A" },
-    tcp: { body: "#4F8CFF", cabin: "#1E40AF", glow: "#FF8A1F", wheel: "#CBD5E1" },
-    lighting: { hemiSky: "#3A5B8F", hemiGround: "#07141F", key: "#FFE6B0", dir: "#F6E9D7", ambient: 0.7, pointA: "#FF8A1F", pointB: "#7DD3FC" },
-  },
-  light: {
-    background: "#F5F7FA",
-    floor: { base: "#DDE6F0", accent: "#B9C9DE", glow: "#FF8A1F" },
-    lane: { base: "#B7C8E3", glow: "#FF8A1F", accent: "#2563EB" },
-    client: { body: "#E8EDF2", panel: "#5B7FA6", screen: "#38BDF8", accent: "#FF8A1F", detail: "#64748B" },
-    server: { body: "#2D3F55", panel: "#3D5470", screen: "#38BDF8", led: "#FBBF24", ledAccent: "#34D399" },
-    httpRequest: { body: "#FF8A1F", panel: "#FFE8D1", text: "#0F172A" },
-    httpResponse: { body: "#22B981", panel: "#D7F8E5", text: "#0F172A" },
-    tcp: { body: "#2563EB", cabin: "#1D4ED8", glow: "#FF8A1F", wheel: "#334155" },
-    lighting: { hemiSky: "#F7F9FC", hemiGround: "#E7EDF7", key: "#FFFBF2", dir: "#FFFFFF", ambient: 1.0, pointA: "#FF8A1F", pointB: "#2563EB" },
-  },
-};
-
-type HoverCardProps = {
-  title: string;
-  purpose: string;
-  description: string;
-  position: [number, number, number];
-  icon?: ReactNode;
-  children: ReactNode;
-  hovered: boolean;
-  onHover: () => void;
-  onLeave: () => void;
-};
-
-function SceneLabel({ text, position, active, visible = true }: { text: string; position: [number, number, number]; active?: boolean; visible?: boolean }) {
-  if (!visible) return null;
-
+  const { object, motion } = step;
   return (
-    <Html position={position} center style={{ pointerEvents: "none", opacity: active ? 1 : 0.38, transition: "opacity 200ms ease" }}>
-      <span className="rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-1.5 py-0.5 text-[7.5px] font-semibold uppercase tracking-[0.2em] text-[var(--text)] shadow-[0_4px_10px_rgba(15,23,42,0.1)] backdrop-blur-sm">
-        {text}
-      </span>
-    </Html>
-  );
-}
-
-function HoverCard({ title, purpose, description, position, icon, children, hovered, onHover, onLeave }: HoverCardProps) {
-  const groupRef = useRef<Group>(null);
-
-  useFrame(() => {
-    if (groupRef.current) {
-      const targetScale = hovered ? 1.06 : 1;
-      groupRef.current.scale.lerp(new Vector3(targetScale, targetScale, targetScale), 0.08);
-    }
-  });
-
-  return (
-    <group position={position} ref={groupRef}>
-      <group
-        onPointerOver={(event) => {
-          event.stopPropagation();
-          onHover();
-        }}
-        onPointerOut={onLeave}
-      >
-        {children}
-      </group>
-
-      {hovered && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-          <circleGeometry args={[1.6, 48]} />
-          <meshStandardMaterial color="#FF8A1F" emissive="#FF8A1F" emissiveIntensity={0.8} transparent opacity={0.18} roughness={1} />
-        </mesh>
-      )}
-
-      {hovered && (
-        <Html position={[0, 3, 0]} center style={{ pointerEvents: "none" }}>
-          <TooltipCard title={title} purpose={purpose} description={description} icon={icon} />
-        </Html>
-      )}
-    </group>
-  );
-}
-
-function ClientComputer({ highlighted, dimmed, theme }: { highlighted: boolean; dimmed: boolean; theme: SceneTheme }) {
-  const style = SCENE_THEME_CONFIG[theme].client;
-  const ref = useRef<Group>(null);
-  const powerLight = useRef<Mesh>(null);
-  const intensity = highlighted ? 1.2 : dimmed ? 0.5 : 0.85;
-  const SCALE = 1.1;
-
-  useFrame((state) => {
-    if (!ref.current) return;
-    ref.current.position.y = 0.15 + Math.sin(state.clock.elapsedTime * 1.4) * 0.035;
-
-    if (powerLight.current) {
-      const material = powerLight.current.material;
-      if (material && "emissiveIntensity" in material) {
-        material.emissiveIntensity = highlighted ? 3.2 : 2 + Math.sin(state.clock.elapsedTime * 3) * 0.3;
-      }
-    }
-  });
-
-  return (
-    <group ref={ref} scale={[SCALE, SCALE, SCALE]}>
-      <mesh castShadow receiveShadow position={[0, 1.08, 0]}>
-        <boxGeometry args={[2.2, 1.25, 0.24]} />
-        <meshPhysicalMaterial color={style.body} emissive={style.panel} emissiveIntensity={intensity * 0.55} metalness={0.45} roughness={0.24} clearcoat={0.18} clearcoatRoughness={0.35} />
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 1.08, 0.14]}>
-        <boxGeometry args={[1.9, 0.95, 0.05]} />
-        <meshStandardMaterial color={style.panel} emissive={style.screen} emissiveIntensity={highlighted ? 1.4 : 0.95} metalness={0.1} roughness={0.2} />
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, -0.22, 0]}>
-        <boxGeometry args={[1.7, 0.16, 0.8]} />
-        <meshPhysicalMaterial color={style.body} metalness={0.35} roughness={0.25} clearcoat={0.12} clearcoatRoughness={0.45} />
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, -0.58, 0]}>
-        <boxGeometry args={[0.55, 0.72, 0.28]} />
-        <meshPhysicalMaterial color={style.panel} metalness={0.7} roughness={0.28} clearcoat={0.14} clearcoatRoughness={0.42} />
-      </mesh>
-      <mesh ref={powerLight} position={[0.9, 1.61, 0.2]}>
-        <sphereGeometry args={[0.12, 28, 28]} />
-        <meshStandardMaterial color={style.accent} emissive={style.accent} emissiveIntensity={highlighted ? 3.2 : 2.6} />
-      </mesh>
-      <mesh position={[-0.75, 1.05, 0.16]} rotation={[0, 0, 0.18]}>
-        <boxGeometry args={[0.36, 0.22, 0.02]} />
-        <meshStandardMaterial color={style.detail} metalness={0.2} roughness={0.4} />
-      </mesh>
-      <mesh position={[0.75, 1.05, 0.16]} rotation={[0, 0, -0.18]}>
-        <boxGeometry args={[0.36, 0.22, 0.02]} />
-        <meshStandardMaterial color={style.detail} metalness={0.2} roughness={0.4} />
-      </mesh>
-      {highlighted && (
-        <mesh position={[0, 1.08, -0.65]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[2.15, 0.08, 12, 80]} />
-          <meshStandardMaterial color="#ff7a00" emissive="#ff7a00" emissiveIntensity={1.8} transparent opacity={0.78} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-function HttpPackage({ highlighted, dimmed, theme, variant }: { highlighted: boolean; dimmed: boolean; theme: SceneTheme; variant: "request" | "response" }) {
-  const palette = SCENE_THEME_CONFIG[theme];
-  const isRequest = variant === "request";
-  const style = isRequest ? palette.httpRequest : palette.httpResponse;
-  const glow = highlighted ? 1.8 : dimmed ? 0.28 : 1.05;
-  const label = isRequest ? "GET" : "200";
-  const subLabels = isRequest ? ["Headers", "Body", "Cookies"] : ["Headers", "Body", "Status"];
-
-  return (
-    <group rotation={[0.22, 0.22, -0.12]} scale={highlighted ? 1.25 : 1.15}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[1.45, 1.1, 0.9]} />
-        <meshPhysicalMaterial color={style.body} emissive={style.body} emissiveIntensity={glow * 0.55} metalness={0.35} roughness={0.16} clearcoat={0.18} clearcoatRoughness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.12, 0.48]}>
-        <boxGeometry args={[1.18, 0.76, 0.03]} />
-        <meshPhysicalMaterial color={style.panel} emissive={style.panel} emissiveIntensity={0.42} metalness={0.05} roughness={0.14} clearcoat={0.1} />
-      </mesh>
-      <Text position={[0, 0.18, 0.55]} fontSize={0.16} color={style.text} anchorX="center" anchorY="middle">
-        {label}
-      </Text>
-      <Text position={[-0.3, -0.05, 0.55]} fontSize={0.085} color={style.text} anchorX="center" anchorY="middle">
-        {subLabels[0]}
-      </Text>
-      <Text position={[0.32, -0.12, 0.55]} fontSize={0.075} color={style.text} anchorX="center" anchorY="middle">
-        {subLabels[1]}
-      </Text>
-      <Text position={[0.08, -0.31, 0.55]} fontSize={0.075} color={style.text} anchorX="center" anchorY="middle">
-        {subLabels[2]}
-      </Text>
-      {highlighted && (
-        <mesh position={[0, 0, -0.56]}>
-          <boxGeometry args={[1.7, 1.4, 0.1]} />
-          <meshStandardMaterial color="#ff7a00" emissive="#ff7a00" emissiveIntensity={1.35} transparent opacity={0.22} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-
-function TcpVehicle({ highlighted, dimmed, theme, cargo }: { highlighted: boolean; dimmed: boolean; theme: SceneTheme; cargo: "request" | "response" | null }) {
-  const style = SCENE_THEME_CONFIG[theme].tcp;
-  const intensity = highlighted ? 1.7 : dimmed ? 0.35 : 1;
-  const cargoStyle = cargo === "request" ? SCENE_THEME_CONFIG[theme].httpRequest : cargo === "response" ? SCENE_THEME_CONFIG[theme].httpResponse : null;
-
-  return (
-    <group scale={highlighted ? 1.25 : 1.15} rotation={[0.12, 0.32, 0]}>
-      <mesh castShadow receiveShadow>
-        <boxGeometry args={[2.2, 0.65, 1.05]} />
-        <meshPhysicalMaterial color={style.body} emissive={style.cabin} emissiveIntensity={0.22 * intensity} metalness={0.68} roughness={0.18} clearcoat={0.3} clearcoatRoughness={0.25} />
-      </mesh>
-      <mesh position={[0.2, 0.45, 0]}>
-        <boxGeometry args={[1.2, 0.4, 0.76]} />
-        <meshPhysicalMaterial color={style.cabin} emissive={style.cabin} emissiveIntensity={highlighted ? 1.2 : 0.6} metalness={0.15} roughness={0.2} clearcoat={0.22} clearcoatRoughness={0.28} />
-      </mesh>
-      {cargoStyle && (
-        <mesh position={[0, 0.55, 0]}>
-          <boxGeometry args={[0.7, 0.46, 0.6]} />
-          <meshPhysicalMaterial color={cargoStyle.body} emissive={cargoStyle.panel} emissiveIntensity={0.45 * intensity} metalness={0.18} roughness={0.16} clearcoat={0.18} clearcoatRoughness={0.3} />
-        </mesh>
-      )}
-      <mesh position={[0, 0.05, -0.55]}>
-        <boxGeometry args={[1.9, 0.08, 0.16]} />
-        <meshStandardMaterial color={style.glow} emissive={style.glow} emissiveIntensity={highlighted ? 1.75 : 1.1} metalness={0.96} roughness={0.12} />
-      </mesh>
-      <mesh position={[0, 0.15, 0.6]}>
-        <boxGeometry args={[1.8, 0.18, 0.2]} />
-        <meshStandardMaterial color={style.glow} emissive={style.glow} emissiveIntensity={highlighted ? 1.45 : 0.85} roughness={0.16} />
-      </mesh>
-      {[ -1.05, 1.05 ].map((x) => (
-        <group key={x}>
-          <mesh position={[x, -0.35, 0.4]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.18, 0.18, 0.22, 24]} />
-            <meshPhysicalMaterial color={style.wheel} metalness={0.7} roughness={0.16} clearcoat={0.1} />
-          </mesh>
-          <mesh position={[x, -0.35, -0.4]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.18, 0.18, 0.22, 24]} />
-            <meshPhysicalMaterial color={style.wheel} metalness={0.7} roughness={0.16} clearcoat={0.1} />
-          </mesh>
-        </group>
-      ))}
-      <mesh position={[-0.55, 0.35, 0.47]} rotation={[0, 0, Math.PI / 12]}>
-        <boxGeometry args={[0.3, 0.08, 0.3]} />
-        <meshStandardMaterial color={style.glow} emissive={style.glow} emissiveIntensity={highlighted ? 1.45 : 0.8} roughness={0.2} />
-      </mesh>
-      <mesh position={[0.55, 0.35, 0.47]} rotation={[0, 0, -Math.PI / 12]}>
-        <boxGeometry args={[0.3, 0.08, 0.3]} />
-        <meshStandardMaterial color={style.glow} emissive={style.glow} emissiveIntensity={highlighted ? 1.45 : 0.8} roughness={0.2} />
-      </mesh>
-      {highlighted && (
-        <mesh position={[0, 0, -0.75]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[2.25, 0.08, 14, 80]} />
-          <meshStandardMaterial color="#ff7a00" emissive="#ff7a00" emissiveIntensity={1.8} transparent opacity={0.72} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-function ServerComputer({ highlighted, dimmed, theme }: { highlighted: boolean; dimmed: boolean; theme: SceneTheme }) {
-  const style = SCENE_THEME_CONFIG[theme].server;
-  const ref = useRef<Group>(null);
-  const ledRefs = useRef<Mesh[]>([]);
-  const intensity = highlighted ? 1.3 : dimmed ? 0.35 : 0.85;
-
-  useFrame((state) => {
-    if (!ref.current) return;
-    ref.current.position.y = 0.08 + Math.sin(state.clock.elapsedTime * 1.8) * 0.03;
-    const cycle = ((state.clock.elapsedTime * 0.8) % 12 + 12) % 12;
-    const serverGlow = cycle > 4 && cycle < 8 ? 2.4 : 1 + Math.sin(state.clock.elapsedTime * 7) * 0.25;
-
-    ledRefs.current.forEach((mesh) => {
-      const material = mesh.material;
-      if (material && "emissiveIntensity" in material) {
-        material.emissiveIntensity = highlighted ? 3.2 : serverGlow * intensity;
-      }
-    });
-  });
-
-  return (
-    <group ref={ref} scale={[1.05, 1.05, 1.05]}>
-      <mesh castShadow receiveShadow position={[0, 1.15, 0]}>
-        <boxGeometry args={[2.8, 1.7, 0.78]} />
-        <meshPhysicalMaterial color={style.body} emissive={style.panel} emissiveIntensity={intensity * 0.7} metalness={0.68} roughness={0.2} clearcoat={0.12} clearcoatRoughness={0.3} />
-      </mesh>
-      <mesh castShadow receiveShadow position={[0, 0.05, 0]}>
-        <boxGeometry args={[2.8, 0.4, 0.86]} />
-        <meshPhysicalMaterial color={style.panel} metalness={0.62} roughness={0.24} clearcoat={0.14} clearcoatRoughness={0.35} />
-      </mesh>
-      {[-0.95, -0.28, 0.4].map((x, index) => (
-        <mesh
-          key={x}
-          ref={(node) => {
-            if (node) ledRefs.current[index] = node;
-          }}
-          position={[x, 1.15, 0.42]}
-        >
-          <boxGeometry args={[0.5, 0.16, 0.04]} />
-          <meshStandardMaterial color={style.led} emissive={style.led} emissiveIntensity={highlighted ? 3.3 : 1.7 * intensity} />
-        </mesh>
-      ))}
-      {[-0.95, -0.28, 0.4].map((x, index) => (
-        <mesh
-          key={`${x}-lower`}
-          ref={(node) => {
-            if (node) ledRefs.current[index + 3] = node;
-          }}
-          position={[x, 0.75, 0.42]}
-        >
-          <boxGeometry args={[0.5, 0.16, 0.04]} />
-          <meshStandardMaterial color={style.ledAccent} emissive={style.ledAccent} emissiveIntensity={highlighted ? 3.1 : 1.5 * intensity} />
-        </mesh>
-      ))}
-      <mesh position={[0, 1.1, 0.46]} rotation={[0, 0, 0]}>
-        <boxGeometry args={[1.4, 0.16, 0.1]} />
-        <meshStandardMaterial color={style.screen} emissive={style.screen} emissiveIntensity={highlighted ? 1.4 : 0.8} roughness={0.24} />
-      </mesh>
-      {highlighted && (
-        <mesh position={[0, 1.15, -0.7]} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[3.2, 0.1, 12, 80]} />
-          <meshStandardMaterial color="#ff7a00" emissive="#ff7a00" emissiveIntensity={1.8} transparent opacity={0.75} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-function VehicleProxy({ highlighted, dimmed, theme, cargo }: { highlighted: boolean; dimmed: boolean; theme: SceneTheme; cargo: "request" | "response" | null }) {
-  return (
-    <group>
-      <TcpVehicle highlighted={highlighted} dimmed={dimmed} theme={theme} cargo={cargo} />
-    </group>
-  );
-}
-
-function SceneContent({ isPlaying, theme, autoRotate, resetSignal, onStepChange }: { isPlaying: boolean; theme: SceneTheme; autoRotate: boolean; resetSignal: number; onStepChange?: (step: number) => void }) {
-  const groupRef = useRef<Group>(null);
-  const orbitRef = useRef<OrbitControlsImpl | null>(null);
-  const requestRef = useRef<Group>(null);
-  const responseRef = useRef<Group>(null);
-  const vehicleRef = useRef<Group>(null);
-  const [hoveredObject, setHoveredObject] = useState<SceneObjectId | null>(null);
-  const [animationPhase, setAnimationPhase] = useState<AnimationPhase>(0);
-  const lastStepRef = useRef<number>(0);
-  const lastPhaseRef = useRef<AnimationPhase>(0);
-
-  const clientPos = [-5.2, 0.15, 0] as [number, number, number];
-  const serverPos = [5.2, 0.15, 0] as [number, number, number];
-
-  useFrame((state) => {
-    if (!groupRef.current) return;
-
-    if (!isPlaying) return;
-
-    const { phase, phaseProgress } = getPhaseInfo(state.clock.elapsedTime);
-    if (phase !== lastPhaseRef.current) {
-      lastPhaseRef.current = phase;
-      setAnimationPhase(phase);
-      const nextStep = getTimelineStep(phase);
-      if (nextStep !== lastStepRef.current) {
-        lastStepRef.current = nextStep;
-        onStepChange?.(nextStep);
-      }
-    }
-
-    const clientX = clientPos[0] + 1.6;
-    const serverX = serverPos[0] - 1.6;
-    const vehicleStartX = clientPos[0] + 0.8;
-
-    let vehicleX = vehicleStartX;
-    const vehicleY = 1.05 + Math.sin(state.clock.elapsedTime * 2.8) * 0.04;
-    let vehicleRotation = 0.08;
-    let requestX = clientX;
-    let requestZ = 0.5;
-    let requestVisible = phase <= 2;
-    let responseX = clientX;
-    let responseZ = 0.5;
-    let responseVisible = phase >= 3;
-
-    if (phase === 1) {
-      vehicleX = MathUtils.lerp(vehicleStartX, clientX, phaseProgress);
-      requestX = clientX;
-      vehicleRotation = 0.08;
-    } else if (phase === 2) {
-      vehicleX = MathUtils.lerp(clientX, serverX, phaseProgress);
-      requestX = vehicleX;
-      requestZ = 0.5;
-      requestVisible = true;
-      vehicleRotation = 0.08;
-    } else if (phase === 3) {
-      vehicleX = serverX;
-      requestVisible = false;
-      responseX = serverX;
-      responseVisible = true;
-      responseZ = 0.5;
-      vehicleRotation = -0.08;
-    } else if (phase === 4) {
-      vehicleX = MathUtils.lerp(serverX, clientX, phaseProgress);
-      responseX = vehicleX;
-      responseZ = 0.5;
-      responseVisible = true;
-      vehicleRotation = -0.08;
-    } else if (phase === 5) {
-      vehicleX = clientX;
-      responseX = clientX;
-      responseVisible = true;
-      responseZ = 0.75;
-      vehicleRotation = -0.08;
-    }
-
-    if (vehicleRef.current) {
-      vehicleRef.current.position.set(vehicleX, vehicleY, 0.28);
-      vehicleRef.current.rotation.y = MathUtils.lerp(vehicleRef.current.rotation.y, vehicleRotation, 0.12);
-    }
-
-    if (requestRef.current) {
-      requestRef.current.visible = requestVisible;
-      requestRef.current.position.set(requestX, 1.2, requestZ);
-      requestRef.current.rotation.set(0.22, 0.22, -0.12);
-    }
-
-    if (responseRef.current) {
-      responseRef.current.visible = responseVisible;
-      responseRef.current.position.set(responseX, 1.2, responseZ);
-      responseRef.current.rotation.set(0.22, 0.22, -0.12);
-    }
-
-    // no auto-rotation — camera stays fixed, user controls orbit manually
-  });
-
-  useEffect(() => {
-    if (orbitRef.current) {
-      orbitRef.current.reset();
-      orbitRef.current.target.set(0, 1.1, 0);
-      orbitRef.current.update();
-      orbitRef.current.enableRotate = true;
-      orbitRef.current.enablePan = true;
-      orbitRef.current.enableZoom = true;
-      orbitRef.current.minDistance = 10;
-      orbitRef.current.maxDistance = 28;
-      orbitRef.current.minPolarAngle = Math.PI / 3.6;
-      orbitRef.current.maxPolarAngle = Math.PI / 1.9;
-      orbitRef.current.maxAzimuthAngle = Math.PI / 3;
-      orbitRef.current.minAzimuthAngle = -Math.PI / 3;
-      orbitRef.current.enableDamping = true;
-    }
-  }, [resetSignal]);
-
-  const isDimmed = Boolean(hoveredObject);
-  const clientHighlighted = hoveredObject === "client" || (!hoveredObject && (animationPhase === 0 || animationPhase === 5));
-  const serverHighlighted = hoveredObject === "server" || (!hoveredObject && (animationPhase === 3 || animationPhase === 4));
-  const laneLength = Math.abs(serverPos[0] - clientPos[0]) + 1.2;
-
-  const palette = SCENE_THEME_CONFIG[theme];
-
-  return (
-    <group ref={groupRef}>
-      <color attach="background" args={[palette.background]} />
-
-      <group position={[0, -1.1, 0]}> 
-        <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[laneLength * 1.08, 6]} />
-          <meshStandardMaterial color={palette.floor.base} roughness={0.48} metalness={0.22} emissive={palette.floor.accent} emissiveIntensity={0.04} />
-        </mesh>
-        <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[laneLength * 0.96, 2.4]} />
-          <meshStandardMaterial color={palette.lane.base} emissive={palette.lane.base} emissiveIntensity={0.16} roughness={0.28} metalness={0.15} transparent opacity={0.95} />
-        </mesh>
-        <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[laneLength * 0.72, 0.18]} />
-          <meshStandardMaterial color={palette.lane.glow} emissive={palette.lane.glow} emissiveIntensity={isDimmed ? 0.38 : 0.68} transparent opacity={0.26} />
-        </mesh>
-        <mesh position={[0, 0.025, 1.12]}>
-          <boxGeometry args={[laneLength * 0.92, 0.04, 0.06]} />
-          <meshStandardMaterial color={palette.lane.accent} emissive={palette.lane.accent} emissiveIntensity={0.25} transparent opacity={0.6} roughness={0.35} metalness={0.2} />
-        </mesh>
-        <mesh position={[0, 0.025, -1.12]}>
-          <boxGeometry args={[laneLength * 0.92, 0.04, 0.06]} />
-          <meshStandardMaterial color={palette.lane.accent} emissive={palette.lane.accent} emissiveIntensity={0.25} transparent opacity={0.6} roughness={0.35} metalness={0.2} />
-        </mesh>
-        {[...Array(9)].map((_, index) => (
-          <mesh key={`stripe-${index}`} position={[(index - 4) * 1.3, 0.03, 0]}>
-            <boxGeometry args={[0.5, 0.02, 0.06]} />
-            <meshStandardMaterial color={palette.lane.base} emissive={palette.lane.glow} emissiveIntensity={0.35} transparent opacity={0.7} roughness={0.4} />
-          </mesh>
+    <group ref={moving}>
+      <Inspectable id={object} inspection={inspection}>
+        {object === "certificate" && <Certificate verified={motion === "verify"} />}
+        {object === "keys" && [-travel,travel].map(x => (
+          <group key={x} position={[x,0,0]}><TrafficKey /></group>
         ))}
-      </group>
-
-      <group position={clientPos}>
-        <HoverCard
-          title="Client"
-          purpose="The device that initiates the request."
-          description="The browser or application sends the user request into the network stack."
-          position={[0, 0, 0]}
-          icon={<span>◉</span>}
-          hovered={hoveredObject === "client"}
-          onHover={() => setHoveredObject("client")}
-          onLeave={() => setHoveredObject(null)}
-        >
-          <ClientComputer highlighted={clientHighlighted} dimmed={isDimmed && hoveredObject !== "client"} theme={theme} />
-        </HoverCard>
-        <SceneLabel text="CLIENT" position={[0, 1.65, 0]} active={hoveredObject === "client" || clientHighlighted} />
-      </group>
-
-      <group position={[0, 0, 0]}>
-        <HoverCard
-          title="HTTP Request"
-          purpose="Contains method, headers, cookies and body."
-          description="The request package carries the user intent and payload from client to server."
-          position={[0, 0, 0]}
-          icon={<span>⬢</span>}
-          hovered={hoveredObject === "http"}
-          onHover={() => setHoveredObject("http")}
-          onLeave={() => setHoveredObject(null)}
-        >
-          <group>
-            <group ref={requestRef}>
-              <SceneLabel
-                text="HTTP REQUEST"
-                position={[0, 1.35, 0]}
-                active={hoveredObject === "http" || (!hoveredObject && [0, 1, 2].includes(animationPhase))}
-                visible={animationPhase <= 2}
-              />
-              <HttpPackage
-                highlighted={hoveredObject === "http" || (!hoveredObject && [0, 2, 3, 4, 5].includes(animationPhase))}
-                dimmed={isDimmed && hoveredObject !== "http"}
-                theme={theme}
-                variant="request"
-              />
-            </group>
-            <group ref={responseRef}>
-              <SceneLabel
-                text="HTTP RESPONSE"
-                position={[0, 1.35, 0]}
-                active={hoveredObject === "http" || (!hoveredObject && [3, 4, 5].includes(animationPhase))}
-                visible={animationPhase >= 3}
-              />
-              <HttpPackage
-                highlighted={hoveredObject === "http" || (!hoveredObject && [3, 4, 5].includes(animationPhase))}
-                dimmed={isDimmed && hoveredObject !== "http"}
-                theme={theme}
-                variant="response"
-              />
-            </group>
-          </group>
-        </HoverCard>
-      </group>
-
-      <group position={[0, 0, 0]}>
-        <HoverCard
-          title="TCP"
-          purpose="Reliable transport protocol responsible for delivering packets."
-          description="TCP moves data safely across the network and ensures the message arrives intact."
-          position={[0, 0, 0]}
-          icon={<span>⇄</span>}
-          hovered={hoveredObject === "tcp"}
-          onHover={() => setHoveredObject("tcp")}
-          onLeave={() => setHoveredObject(null)}
-        >
-          <group ref={vehicleRef}>
-            <VehicleProxy
-              highlighted={hoveredObject === "tcp" || (!hoveredObject && [1, 2, 4].includes(animationPhase))}
-              dimmed={isDimmed && hoveredObject !== "tcp"}
-              theme={theme}
-              cargo={animationPhase === 2 ? "request" : animationPhase === 4 ? "response" : null}
-            />
-          </group>
-          <SceneLabel text="TCP" position={[0, 1.45, 0]} active={hoveredObject === "tcp" || (!hoveredObject && [1, 2, 4].includes(animationPhase))} />
-        </HoverCard>
-      </group>
-
-      <group position={serverPos}>
-        <HoverCard
-          title="Server"
-          purpose="Processes the request and returns a response."
-          description="The server interprets the request, performs work, and creates the response payload."
-          position={[0, 0, 0]}
-          icon={<span>◌</span>}
-          hovered={hoveredObject === "server"}
-          onHover={() => setHoveredObject("server")}
-          onLeave={() => setHoveredObject(null)}
-        >
-          <ServerComputer highlighted={serverHighlighted} dimmed={isDimmed && hoveredObject !== "server"} theme={theme} />
-        </HoverCard>
-        <SceneLabel text="SERVER" position={[0, 1.9, 0]} active={hoveredObject === "server" || serverHighlighted} />
-      </group>
-
-
-      {/* lights (adjusted when dimming) */}
-      <hemisphereLight
-        args={[palette.lighting.hemiSky, palette.lighting.hemiGround, isDimmed ? palette.lighting.ambient * 0.55 : palette.lighting.ambient]}
-      />
-      <pointLight position={[-5, 3, 4]} intensity={isDimmed ? 5 : 14} color={palette.lighting.pointA} />
-      <pointLight position={[5, 4, 4]} intensity={isDimmed ? 4.2 : 11} color={palette.lighting.pointB} />
-      <ambientLight intensity={isDimmed ? palette.lighting.ambient * 0.5 : palette.lighting.ambient} />
-      <directionalLight
-        position={[5, 7, 6]}
-        intensity={isDimmed ? 0.7 : theme === "dark" ? 1.2 : 1.1}
-        color={palette.lighting.dir}
-      />
- 
-      <OrbitControls ref={orbitRef} enablePan enableZoom enableRotate minDistance={7} maxDistance={18} minPolarAngle={Math.PI / 2.8} maxPolarAngle={Math.PI / 1.8} />
+        {object === "tls" && <Padlock />}
+        {(object === "request" || object === "response" || object === "hello") && (
+          <Envelope response={object === "response"} locked={!!step.protected} />
+        )}
+      </Inspectable>
     </group>
   );
 }
 
-export function EducationScene({
-  isPlaying = true,
-  autoRotate = true,
-  resetSignal = 0,
-  theme = "dark",
-}: {
-  isPlaying?: boolean;
-  autoRotate?: boolean;
-  resetSignal?: number;
-  theme?: SceneTheme;
-}) {
-  const [activeStep, setActiveStep] = useState(0);
+function Camera({ rotate, reset }: { rotate: boolean; reset: number }) {
+  const controls = useRef<OrbitControlsImpl>(null);
+  useEffect(() => { controls.current?.reset(); }, [reset]);
+
+  // Reverse the orbit before the two endpoints line up in projection.
+  useFrame(() => {
+    const orbit = controls.current;
+    if (!orbit || !rotate) return;
+    const angle = orbit.getAzimuthalAngle();
+    if (angle > 0.42) orbit.autoRotateSpeed = 0.52;
+    if (angle < -0.42) orbit.autoRotateSpeed = -0.52;
+  });
 
   return (
-    <div className="w-full overflow-hidden rounded-[28px] border border-[var(--border)] bg-[var(--panel-strong)] shadow-[0_20px_70px_rgba(15,23,42,0.18)]">
-      <div className="h-[620px] w-full">
-        <Canvas camera={{ position: [0, 3.2, 16], fov: 32 }}>
-          <SceneContent
-            isPlaying={isPlaying}
-            theme={theme}
-            autoRotate={autoRotate}
-            resetSignal={resetSignal}
-            onStepChange={setActiveStep}
-          />
-        </Canvas>
+    <>
+      <FitView aspect={1.56} maxZoom={1.42} />
+      <OrbitControls
+        ref={controls}
+        autoRotate={rotate}
+        autoRotateSpeed={0.52}
+        minDistance={8}
+        maxDistance={26}
+        minPolarAngle={0.85}
+        maxPolarAngle={Math.PI / 2}
+        minAzimuthAngle={-0.72}
+        maxAzimuthAngle={0.72}
+        enableDamping
+        enableZoom
+        enableRotate
+        enablePan
+      />
+    </>
+  );
+}
+
+function Connection({ step, inspection }: { step: Step; inspection: Inspection }) {
+  const focused = inspection.focus === "tcp";
+  const dashed = "path" in step && step.path.dashed;
+  const open = "path" in step ? step.path.open : step.protected;
+  const color = focused ? "#ff922a" : open ? "#20b89a" : "#548feb";
+  return (
+    <Inspectable id="tcp" inspection={inspection}>
+      {dashed ? Array.from({ length: 11 }, (_, i) => (
+        <mesh key={i} position={[(i - 5) * 0.52, -0.58, 0]}>
+          <boxGeometry args={[0.31, 0.1, 0.1]} />
+          <meshBasicMaterial color={color} />
+        </mesh>
+      )) : (
+        <mesh position={[0, -0.58, 0]}>
+          <boxGeometry args={[endpoint * 2, 0.1, 0.1]} />
+          <meshBasicMaterial color={color} />
+        </mesh>
+      )}
+      <mesh position={[0,-0.58,0]}>
+        <boxGeometry args={[5.6,0.45,0.46]} />
+        <meshBasicMaterial transparent depthWrite={false} opacity={0} />
+      </mesh>
+      {[-1,1].map(side => (
+        <mesh key={side} position={[side*2.9,-0.58,0]}>
+          <sphereGeometry args={[0.15,16,12]} />
+          <meshBasicMaterial color={color} />
+        </mesh>
+      ))}
+    </Inspectable>
+  );
+}
+
+export function ExchangeScene({
+  steps, theme = "dark",
+}: ExchangeProps & { steps: Step[] }) {
+  const layer = useRef<HTMLDivElement>(null);
+  const [isPlaying, setPlaying] = useState(true);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
+  const [sequence, setSequence] = useState(0);
+  const [index, setIndex] = useState(0);
+  const [hovered, setHovered] = useState<ObjectId | null>(null);
+  const [pinned, setPinned] = useState<ObjectId | null>(null);
+  const step = steps[index];
+  const focus = pinned ?? hovered;
+  const network = "model" in step ? step : null;
+  const object = "object" in step ? step.object : "packet";
+  const loaded = !network && index === steps.length - 1;
+  const secure = "protected" in step && !!step.protected;
+  const busy = object === "server" || step.motion === "keep";
+  const message = !["tcp", "client", "server"].includes(object);
+
+  function describe(id: ObjectId) {
+    if (network) {
+      if (id === "client") return network.left;
+      if (id === "server") return network.right;
+      if (id === "tcp") return network.path;
+      return network;
+    }
+    return httpObjects[id === "packet" ? "request" : id];
+  }
+
+  const inspection: Inspection = {
+    focus,
+    describe,
+    hover: setHovered,
+    select: id => {
+      setPlaying(false);
+      setPinned(current => current === id ? null : id);
+      setHovered(null);
+    },
+  };
+
+  function goTo(next: number) {
+    setSequence(value => value + 1);
+    setIndex(next);
+    setHovered(null);
+    setPinned(null);
+  }
+
+  function highlighted(id: "client" | "server") {
+    if (focus) return focus === id;
+    if (network) {
+      const rightStarts = step.motion === "return" || step.motion === "keep" || step.motion === "close";
+      return id === (rightStarts ? "server" : "client");
+    }
+    return id === "client" ? loaded || step.motion === "prepare" || step.motion === "verify" : busy;
+  }
+
+  const caption = describe(object).label;
+  const linkLabel = secure
+    ? <>TLS <span className="max-[425px]:hidden">over</span><span className="min-[426px]:hidden">/</span> TCP</>
+    : describe("tcp").label;
+  const columns = steps.length % 4 === 0 ? "grid-cols-4" : "grid-cols-5";
+  const direction = step.motion === "return" ? "← " : "";
+  const suffix = step.motion === "send" || step.motion === "pair" ? " →" : "";
+
+  return (
+    <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--panel)]">
+      <div className="relative grid place-items-center px-4 py-4 text-center">
+        {/* Reserve space for the longest caption so the camera stays still on step changes. */}
+        {steps.map((item, i) => (
+          <div key={item.title} className="col-start-1 row-start-1 max-w-2xl" style={{ visibility: i === index && !focus ? "visible" : "hidden" }}>
+            <p className="text-sm font-semibold text-[var(--brand)]">Step {i + 1} of {steps.length}</p>
+            <h2 className="mt-1 text-xl font-semibold">{item.title}</h2>
+            <p className="mt-1 text-base leading-6 text-[var(--text-soft)]">{item.detail}</p>
+          </div>
+        ))}
+        {focus && (
+          <div role="tooltip" className="col-start-1 row-start-1 max-w-2xl">
+            <p className="font-semibold text-[var(--brand)]">{describe(focus).label}</p>
+            <p className="mt-1 leading-6 text-[var(--text)]">{describe(focus).description}</p>
+            {pinned && <button type="button" onClick={() => setPinned(null)} className="mt-1 text-sm underline underline-offset-4">Back to step {index + 1}</button>}
+          </div>
+        )}
       </div>
-      <div className="border-t border-[var(--border)] bg-[var(--panel)] px-3 py-1.5">
-        <div className="mb-1 flex items-center justify-between gap-3 text-[9px] uppercase tracking-[0.22em] text-[var(--text-soft)]">
-          <span>Timeline</span>
-          <span className="text-[var(--text)]">{activeStep + 1} / {TIMELINE_STEPS.length}</span>
+      <div className="relative isolate h-[260px] sm:h-[360px] xl:h-[400px]">
+        <Canvas
+          dpr={[1,1.5]}
+          camera={{ position: [0,4.8,16], fov: 32 }}
+          onPointerMissed={() => setPinned(null)}
+        >
+          <color attach="background" args={[theme === "dark" ? "#07111f" : "#edf3fb"]} />
+          <hemisphereLight args={["#ffffff","#9dbbe5",1.15]} />
+          <directionalLight position={[4,7,5]} intensity={2.3} />
+          <directionalLight position={[-5,3,-4]} intensity={1.7} color="#aecaff" />
+          <Camera rotate={autoRotate} reset={resetSignal} />
+          <Connection step={step} inspection={inspection} />
+          {(["client","server"] as const).map(id => {
+            const client = id === "client";
+            const rack = client ? network?.left.rackColor : network?.right.rackColor;
+            const dimmed = focus !== null && focus !== id;
+            return (
+              <group key={id} position={[client ? -endpoint : endpoint,0,0]}>
+                <Inspectable id={id} inspection={inspection}>
+                  <Stand highlighted={highlighted(id)} dimmed={dimmed}>
+                    {client && !rack ? (
+                      <Computer loaded={loaded} secure={secure} />
+                    ) : (
+                      <ServerRack busy={!client && busy} accent={rack} />
+                    )}
+                  </Stand>
+                </Inspectable>
+              </group>
+            );
+          })}
+          <Message
+            key={sequence}
+            step={step}
+            playing={isPlaying}
+            onAdvance={() => goTo((index + 1) % steps.length)}
+            inspection={inspection}
+          />
+          <LabelPositions layer={layer} />
+        </Canvas>
+        <div ref={layer} className="pointer-events-none absolute inset-0 overflow-hidden">
+          <Label id="client" text={describe("client").label} x={-endpoint} active={highlighted("client")} inspection={inspection} />
+          <Label id="tcp" text={linkLabel} active={object === "tcp"} inspection={inspection} />
+          <Label id="server" text={describe("server").label} x={endpoint} active={highlighted("server")} inspection={inspection} />
+          {message && (
+            <Label id={object} text={direction + caption + suffix} above active inspection={inspection} />
+          )}
         </div>
-        <div className="grid gap-1 md:grid-cols-5">
-          {TIMELINE_STEPS.map((step, index) => (
-            <div
-              key={step.label}
-              className={`rounded-lg border px-1.5 py-1 text-[9.5px] transition ${index === activeStep ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)] shadow-[0_4px_14px_rgba(255,122,0,0.1)]" : "border-transparent bg-[var(--panel-soft)] text-[var(--text-soft)]"}`}
+      </div>
+      <div className="border-t border-[var(--border)] p-3">
+        <SceneControls
+          isPlaying={isPlaying}
+          autoRotate={autoRotate}
+          onTogglePlay={() => { setPinned(null); setHovered(null); setPlaying(value => !value); }}
+          onReplay={() => { goTo(0); setPlaying(true); }}
+          onResetCamera={() => setResetSignal(value => value + 1)}
+          onToggleAutoRotate={() => setAutoRotate(value => !value)}
+        />
+        <p className="my-3 text-center text-sm leading-5 text-[var(--text-soft)]">Select an object to pause and inspect it. Drag to orbit or scroll to zoom.</p>
+        <select
+          aria-label="Jump to step"
+          value={index}
+          onChange={event => goTo(Number(event.target.value))}
+          className="w-full rounded-xl border border-[var(--border)] bg-[var(--panel-soft)] p-2 sm:hidden"
+        >
+          {steps.map((item, i) => <option key={item.title} value={i}>{i + 1}. {item.title}</option>)}
+        </select>
+        <div className={`hidden gap-2 sm:grid ${columns}`} aria-label="Animation steps">
+          {steps.map((item,i) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => goTo(i)}
+              aria-current={i === index ? "step" : undefined}
+              className="flex min-w-0 items-center gap-2 rounded-xl border border-transparent bg-[var(--panel-soft)] px-2.5 py-2 text-left text-sm font-medium leading-5 text-[var(--text-soft)] hover:bg-[var(--panel-elevated)] aria-[current=step]:border-[var(--brand)] aria-[current=step]:bg-[var(--brand-soft)] aria-[current=step]:text-[var(--text)]"
             >
-              <p className="font-semibold leading-tight">{index + 1}. {step.label}</p>
-            </div>
+              <span className="font-bold text-[var(--brand)]">{i+1}</span>
+              <span className="min-w-0 break-words">{item.title}</span>
+            </button>
           ))}
         </div>
       </div>
     </div>
   );
+}
+
+export function EducationScene(props: ExchangeProps) {
+  return <ExchangeScene {...props} steps={httpSteps} />;
 }

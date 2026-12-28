@@ -1,6 +1,12 @@
-import { MoonStar, Search, Sparkles } from "lucide-react";
+import { MoonStar, Sun, Search, Sparkles } from "lucide-react";
+
+import { useTheme } from "@/hooks/use-theme";
+import { useRouter } from "next/navigation";
+import { chapters, routeFor } from "@/data/chapters";
 
 export function TopNav() {
+  const { theme, toggle } = useTheme();
+  const router = useRouter();
   return (
     <header className="border-b border-[var(--border)] bg-[var(--panel-strong)]/80 backdrop-blur-xl">
       <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-6 py-4 lg:px-8">
@@ -19,13 +25,19 @@ export function TopNav() {
             aria-label="Search concept chapters"
             className="w-full bg-transparent text-sm text-[var(--text)] placeholder:text-[var(--text-soft)]/70 focus:outline-none"
             placeholder="Search concepts"
+            list="lessons"
+            onChange={(event) => {
+              const match = chapters.find(c => c.title === event.target.value);
+              if (match) router.push(routeFor(match.id));
+            }}
           />
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 py-2 text-xs font-medium text-[var(--text-soft)]" aria-label="Dark mode enabled">
-          <MoonStar className="h-4 w-4 text-[var(--brand)]" />
-          <span>Dark mode</span>
-        </div>
+        <datalist id="lessons">{chapters.map(c => <option key={c.id} value={c.title}>{c.category}</option>)}</datalist>
+        <button onClick={toggle} className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 py-2 shrink-0 text-sm font-medium text-[var(--text-soft)]" aria-label="Toggle theme">
+          {theme === "dark" ? <MoonStar className="h-4 w-4 text-[var(--brand)]" /> : <Sun size={16} />}
+          <span className="max-[360px]:hidden">{theme === "dark" ? "Dark" : "Light"} mode</span>
+        </button>
       </div>
     </header>
   );

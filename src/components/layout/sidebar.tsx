@@ -1,7 +1,8 @@
-import { BookOpenText, Settings, Sparkles, ChevronRight, Globe, Server, Box, Cloud, Database, Cpu, Layers } from "lucide-react";
-import { useEffect, useState, type ComponentType } from "react";
+import { BookOpenText, Sparkles, ChevronRight, Globe, Server, Box, Cloud, Database, Cpu, Layers } from "lucide-react";
+import { useState, type ComponentType } from "react";
 import { useRouter } from "next/navigation"
 
+import { chapters as catalog, routeFor } from "@/data/chapters";
 import type { Chapter } from "@/types";
 
 type SidebarProps = {
@@ -21,58 +22,10 @@ const DEFAULT_SECTIONS: Section[] = [
     id: "networking",
     label: "Networking",
     icon: Globe,
-    children: [
-      { id: "http", title: "HTTP" },
-      { id: "https", title: "HTTPS" },
-      { id: "tcp", title: "TCP" },
-      { id: "udp", title: "UDP" },
-      { id: "dns", title: "DNS" },
-      { id: "websocket", title: "WebSocket" },
-    ],
   },
-  { id: "browser", label: "Browser", icon: Cpu, children: [
-    { id: "browser-page-load", title: "How Browser Loads a Web Page" },
-    { id: "browser-dom", title: "DOM" },
-    { id: "browser-cssom", title: "CSSOM" },
-    { id: "browser-render-tree", title: "Render Tree" },
-    { id: "browser-layout-reflow", title: "Layout / Reflow" },
-    { id: "browser-paint-compositing", title: "Paint & Compositing" },
-    { id: "browser-js-engine", title: "JavaScript Engine / V8" },
-    { id: "browser-event-loop", title: "Browser Event Loop" },
-    { id: "browser-storage", title: "Browser Storage" },
-    { id: "browser-web-workers", title: "Web Workers" },
-    { id: "browser-cache", title: "Browser Cache" },
-  ] },
-  { id: "react", label: "React", icon: Layers, children: [
-    { id: "react-components", title: "Components" },
-    { id: "react-props-state", title: "Props & State" },
-    { id: "react-virtual-dom", title: "Virtual DOM" },
-    { id: "react-reconciliation", title: "Reconciliation" },
-    { id: "react-rendering", title: "Rendering & Re-rendering" },
-    { id: "react-fiber", title: "React Fiber" },
-    { id: "react-hooks", title: "Hooks" },
-    { id: "react-event-handling", title: "Event Handling" },
-    { id: "react-context", title: "Context API" },
-    { id: "react-redux", title: "Redux / Global State" },
-    { id: "react-query", title: "React Query / Server State" },
-    { id: "react-client-routing", title: "Client-side Routing" },
-  ] },
-  { id: "backend", label: "Backend", icon: Server, children: [
-    { id: "backend-node-runtime", title: "Node.js Runtime" },
-    { id: "backend-node-event-loop", title: "Node.js Event Loop" },
-    { id: "backend-api-request", title: "API Request Flow" },
-    { id: "backend-authentication", title: "Authentication" },
-    { id: "backend-authorization", title: "Authorization" },
-    { id: "backend-database-query", title: "Database Query Flow" },
-    { id: "backend-connection-pool", title: "Connection Pool" },
-    { id: "backend-redis-cache", title: "Redis / Caching" },
-    { id: "backend-file-upload", title: "File Upload" },
-    { id: "backend-background-jobs", title: "Background Jobs" },
-    { id: "backend-message-queue", title: "Message Queue" },
-    { id: "backend-microservices", title: "Microservices" },
-    { id: "backend-websocket", title: "WebSocket Backend" },
-    { id: "backend-rate-limiting", title: "Rate Limiting" },
-  ] },
+  { id: "browser", label: "Browser", icon: Cpu },
+  { id: "react", label: "React", icon: Layers },
+  { id: "backend", label: "Backend", icon: Server },
   { id: "databases", label: "Databases", icon: Database },
   { id: "aws", label: "AWS", icon: Cloud },
   { id: "docker", label: "Docker", icon: Box },
@@ -80,91 +33,22 @@ const DEFAULT_SECTIONS: Section[] = [
   { id: "system-design", label: "System Design", icon: Cpu },
 ];
 
-const ROUTES: Record<string, string> = {
-  http: "/",
-  https: "/https",
-  tcp: "/tcp",
-  udp: "/udp",
-  dns: "/dns",
-  websocket: "/websocket",
-  "browser-page-load": "/learn/browser-page-load",
-  "browser-dom": "/learn/browser-dom",
-  "browser-cssom": "/learn/browser-cssom",
-  "browser-render-tree": "/learn/browser-render-tree",
-  "browser-layout-reflow": "/learn/browser-layout-reflow",
-  "browser-paint-compositing": "/learn/browser-paint-compositing",
-  "browser-js-engine": "/learn/browser-js-engine",
-  "browser-event-loop": "/learn/browser-event-loop",
-  "browser-storage": "/learn/browser-storage",
-  "browser-web-workers": "/learn/browser-web-workers",
-  "browser-cache": "/learn/browser-cache",
-  "react-components": "/learn/react-components",
-  "react-props-state": "/learn/react-props-state",
-  "react-virtual-dom": "/learn/react-virtual-dom",
-  "react-reconciliation": "/learn/react-reconciliation",
-  "react-rendering": "/learn/react-rendering",
-  "react-fiber": "/learn/react-fiber",
-  "react-hooks": "/learn/react-hooks",
-  "react-event-handling": "/learn/react-event-handling",
-  "react-context": "/learn/react-context",
-  "react-redux": "/learn/react-redux",
-  "react-query": "/learn/react-query",
-  "react-client-routing": "/learn/react-client-routing",
-  "backend-node-runtime": "/learn/backend-node-runtime",
-  "backend-node-event-loop": "/learn/backend-node-event-loop",
-  "backend-api-request": "/learn/backend-api-request",
-  "backend-authentication": "/learn/backend-authentication",
-  "backend-authorization": "/learn/backend-authorization",
-  "backend-database-query": "/learn/backend-database-query",
-  "backend-connection-pool": "/learn/backend-connection-pool",
-  "backend-redis-cache": "/learn/backend-redis-cache",
-  "backend-file-upload": "/learn/backend-file-upload",
-  "backend-background-jobs": "/learn/backend-background-jobs",
-  "backend-message-queue": "/learn/backend-message-queue",
-  "backend-microservices": "/learn/backend-microservices",
-  "backend-websocket": "/learn/backend-websocket",
-  "backend-rate-limiting": "/learn/backend-rate-limiting",
-};
+for (const section of DEFAULT_SECTIONS) {
+  section.children = catalog.filter(chapter => chapter.category === section.label);
+}
 
 export function Sidebar({ chapters }: SidebarProps) {
   const router = useRouter();
-  // derive initial from localStorage or active chapter
-  const [expanded, setExpanded] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const active = chapters.find((chapter) => chapter.isActive);
-    const activeParent = active && DEFAULT_SECTIONS.find((section) => section.children?.some((child) => child.id === active.id));
-    let nextExpanded: string | null = activeParent?.id ?? null;
-    try {
-      const raw = window.localStorage.getItem("conceptverse-sidebar-expanded");
-      if (!nextExpanded && raw) nextExpanded = raw;
-    } catch {
-      /* ignore */
-    }
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setExpanded(nextExpanded);
-  }, [chapters]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    try {
-      if (expanded) window.localStorage.setItem("conceptverse-sidebar-expanded", expanded);
-      else window.localStorage.removeItem("conceptverse-sidebar-expanded");
-    } catch {
-      /* ignore */
-    }
-  }, [expanded]);
+  const active = chapters.find(c => c.isActive);
+  const parent = DEFAULT_SECTIONS.find(s => s.children?.some(l => l.id === active?.id));
+  const [expanded, setExpanded] = useState<string | null>(parent?.id ?? null);
 
   function toggleSection(id: string) {
     setExpanded((prev) => (prev === id ? null : id));
   }
 
   return (
-    <aside className="flex w-full max-w-[340px] flex-col border-r border-[var(--border)] bg-[var(--panel-soft)] px-4 py-6 backdrop-blur-xl overflow-y-auto">
+    <aside className="flex w-full lg:max-w-[290px] lg:sticky lg:top-0 lg:h-screen flex-col border-r border-[var(--border)] bg-[var(--panel-soft)] px-4 py-6 backdrop-blur-xl overflow-y-auto">
       <div className="mb-6 flex items-center justify-between px-1">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-[var(--text-soft)]">Library</p>
@@ -184,6 +68,7 @@ export function Sidebar({ chapters }: SidebarProps) {
             <div key={section.id} className="mb-1">
               <button
                 type="button"
+                aria-expanded={isOpen}
                 onClick={() => toggleSection(section.id)}
                 className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-all duration-200 hover:bg-[var(--panel-elevated)] ${
                   isOpen ? "bg-[var(--panel-elevated)]" : ""
@@ -194,7 +79,7 @@ export function Sidebar({ chapters }: SidebarProps) {
                     <Icon className="h-4 w-4" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-[var(--text)]">{section.label}</p>
+                    <p className="text-[15px] font-medium text-[var(--text)]">{section.label}</p>
                   </div>
                 </div>
 
@@ -204,7 +89,7 @@ export function Sidebar({ chapters }: SidebarProps) {
               {/* children */}
               <div
                 className="overflow-hidden transition-all duration-300"
-                style={{ maxHeight: isOpen ? `${(section.children?.length ?? 0) * 48 + 8}px` : "0px", opacity: isOpen ? 1 : 0 }}
+                hidden={!isOpen}
               >
                 <div className="mt-2 space-y-1 pl-12 pr-3">
                   {section.children?.map((child) => {
@@ -212,7 +97,8 @@ export function Sidebar({ chapters }: SidebarProps) {
                     return (
                       <button
                         key={child.id}
-                        onClick={() => ROUTES[child.id] && router.push(ROUTES[child.id])}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => router.push(routeFor(child.id))}
                         className={`flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-all duration-200 ${
                           isActive
                             ? "bg-[var(--brand-soft)] text-[var(--brand)] border-l-2 border-[var(--brand)]/80 pl-3"
@@ -221,10 +107,8 @@ export function Sidebar({ chapters }: SidebarProps) {
                       >
                         <div className="flex items-center gap-3">
                           <span className="text-[13px]">•</span>
-                          <span className="text-sm">{child.title}</span>
+                          <span className="text-[15px]">{child.title}</span>
                         </div>
-                        {/* small placeholder for future icons */}
-                        <span className="text-xs text-[var(--text-soft)]"> </span>
                       </button>
                     );
                   })}
@@ -235,15 +119,6 @@ export function Sidebar({ chapters }: SidebarProps) {
         })}
       </nav>
 
-      <div className="mt-auto px-1 pt-6 pb-3">
-        <button className="flex w-full items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--panel)] px-3 py-3 text-left text-[var(--text)] transition hover:border-[var(--brand)]/25 hover:bg-[var(--panel-elevated)]">
-          <span className="flex items-center gap-2">
-            <Settings className="h-4 w-4 text-[var(--text-soft)]" />
-            Settings
-          </span>
-          <span className="text-xs text-[var(--text-soft)]">Soon</span>
-        </button>
-      </div>
     </aside>
   );
 }

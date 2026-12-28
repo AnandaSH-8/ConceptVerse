@@ -20,6 +20,8 @@ Then open http://localhost:3000.
 
 ## Scripts
 
+`npm start` builds the app and starts the production server at http://localhost:3000 if the build succeeds.
+
 ```bash
 npm run dev
 npm run build

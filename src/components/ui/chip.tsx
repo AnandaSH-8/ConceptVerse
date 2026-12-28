@@ -6,7 +6,7 @@ type ChipProps = {
 export function Chip({ children, className = "" }: ChipProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.22em] text-slate-200/90 ${className}`}
+      className={`inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--panel)] px-2.5 py-1 text-xs font-medium uppercase tracking-[0.12em] text-[var(--text-soft)] ${className}`}
     >
       {children}
     </span>

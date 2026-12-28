@@ -1,19 +1,40 @@
 "use client";
 
-import { useEffect } from "react";
+import { useSyncExternalStore } from "react";
 
-export type ThemeMode = "dark";
+export type ThemeMode = "dark" | "light";
+
+const eventName = "conceptverse-theme";
+
+function current(): ThemeMode {
+  try {
+    return localStorage.getItem(eventName) === "light" ? "light" : "dark";
+  } catch {
+    return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  }
+}
+
+function subscribe(update: () => void) {
+  const sync = () => {
+    document.documentElement.dataset.theme = current();
+    update();
+  };
+  sync();
+  window.addEventListener(eventName, sync);
+  window.addEventListener("storage", sync);
+  return () => {
+    window.removeEventListener(eventName, sync);
+    window.removeEventListener("storage", sync);
+  };
+}
 
 export function useTheme() {
-  useEffect(() => {
-    document.documentElement.dataset.theme = "dark";
-    document.documentElement.style.colorScheme = "dark";
-    try {
-      window.localStorage.removeItem("conceptverse-theme");
-    } catch {
-      // The fixed dark theme does not depend on browser storage being available.
-    }
-  }, []);
-
-  return { theme: "dark" as const };
+  const theme = useSyncExternalStore(subscribe, current, () => "dark" as const);
+  function toggle() {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(eventName, next); } catch { /* session only */ }
+    window.dispatchEvent(new Event(eventName));
+  }
+  return { theme, toggle };
 }

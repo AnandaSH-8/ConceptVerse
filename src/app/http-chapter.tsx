@@ -1,3 +1,4 @@
+import { exampleTab } from "@/components/ui/example";
 import React from "react";
 import type { InfoTab } from "@/types";
 
@@ -7,32 +8,25 @@ export const httpChapterTabs: InfoTab[] = [
     label: "Explanation",
     content: (
       <div className="space-y-4 text-base leading-8 text-[var(--text-soft)]">
-        <p>
-          The client creates a request package containing the HTTP method, headers, cookies, and body.
-          This package represents the intent of the user action, such as fetching, updating, or deleting
-          data.
-        </p>
-        <p>
-          TCP then handles the reliable delivery path. It ensures the message is packaged, transmitted,
-          and acknowledged before the server processes the payload.
-        </p>
-        <p>
-          Once the server receives the request, it computes the response and sends a new package back on
-          the same reliable route.
-        </p>
+        <ol className="list-decimal space-y-2 pl-5">
+          <li>A browser prepares an HTTP request with a method, target, headers and sometimes a body.</li>
+          <li>The blue line represents an open TCP connection. The orange envelope is the request. TCP can split its bytes across several segments.</li>
+          <li>The server reads the ordered bytes and handles the request. It can start while more data is arriving.</li>
+          <li>The green envelope is the response. It carries the status, headers and, in this example, the HTML page.</li>
+          <li>The browser reads the response. A TCP acknowledgment alone cannot tell it whether the request succeeded.</li>
+        </ol>
       </div>
     ),
   },
   {
     id: "analogy",
-    label: "Real-world Analogy",
+    label: "Real-World Analogy",
     content: (
       <div className="space-y-4 text-base leading-8 text-[var(--text-soft)]">
         <p className="font-medium text-[var(--text)]">Customer → Waiter → Kitchen → Food → Waiter → Customer</p>
         <p>
           The customer is the client, the waiter is the TCP transport layer, and the kitchen is the
-          server. HTTP describes what the customer wants, while TCP guarantees the delivery of the order
-          with care and reliability.
+          server. HTTP describes what the customer wants, while TCP tracks the bytes and retries missing portions. A broken connection can still interrupt delivery.
         </p>
       </div>
     ),
@@ -43,42 +37,24 @@ export const httpChapterTabs: InfoTab[] = [
     content: (
       <ul className="space-y-3 text-base leading-8 text-[var(--text-soft)]">
         <li>• HTTP expresses intent through verbs such as GET, POST, PUT, and DELETE.</li>
-        <li>• TCP ensures reliable packet transport through sequencing, acknowledgements, and retries.</li>
-        <li>• HTTP is app-level semantics; TCP is transport-level reliability.</li>
+        <li>• TCP delivers an ordered byte stream using sequence numbers, acknowledgments and retransmissions.</li>
+        <li>• This example uses HTTP/1.1 over TCP. HTTP/3 uses QUIC over UDP.</li>
         <li>• The server turns the request into a response payload that flows back to the client.</li>
       </ul>
     ),
   },
-  {
-    id: "interview",
-    label: "Interview Notes",
-    content: (
-      <div className="space-y-4 text-base leading-8 text-[var(--text-soft)]">
-        <p>
-          <span className="font-semibold text-[var(--text)]">Q:</span> Why do we need both HTTP and TCP?
-        </p>
-        <p>
-          <span className="font-semibold text-[var(--text)]">A:</span> HTTP defines the request and
-          response structure, while TCP handles guaranteed packet delivery.
-        </p>
-        <p>
-          <span className="font-semibold text-[var(--text)]">Q:</span> What happens when packets are lost?
-        </p>
-        <p>
-          <span className="font-semibold text-[var(--text)]">A:</span> TCP retransmits missing packets so
-          the application receives complete data.
-        </p>
-      </div>
-    ),
-  },
+  exampleTab([
+    "Inspect a web server’s response headers over HTTP/1.1.",
+    "curl --http1.1 -I http://example.com/",
+    "The -I option requests headers with HEAD. Even a redirect is a valid HTTP response. Read its status line to see what the server decided.",
+  ]),
   {
     id: "summary",
     label: "Summary",
     content: (
       <div className="space-y-4 text-base leading-8 text-[var(--text-soft)]">
         <p>
-          HTTP and TCP work together: HTTP communicates intent, and TCP ensures the journey is reliable.
-          Together, they form the core of the web request lifecycle.
+          HTTP defines the request and response. TCP delivers their bytes in order. In this example, the 200 OK status tells the browser that the request succeeded.
         </p>
       </div>
     ),

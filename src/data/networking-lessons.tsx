@@ -1,30 +1,32 @@
+import { exampleTab, type Example } from "@/components/ui/example";
 import type { InfoTab } from "@/types";
 
-export type NetworkingConceptId = "tcp" | "udp" | "dns" | "websocket";
+import { networkSteps, type NetworkingConceptId, type NetworkStep } from "./network-steps";
+
+export type { NetworkingConceptId };
 
 export type NetworkingLesson = {
   id: NetworkingConceptId;
   title: string;
   subtitle: string;
   chapter: string;
-  tags: string[];
   previous: { label: string; href: string };
   next?: { label: string; href: string };
   stats: { label: string; value: string; detail: string }[];
   tabs: InfoTab[];
 };
 
-function StepList({ steps }: { steps: { title: string; body: string }[] }) {
+function StepList({ steps }: { steps: NetworkStep[] }) {
   return (
     <ol className="space-y-4 text-[var(--text-soft)]">
       {steps.map((step, index) => (
         <li key={step.title} className="flex gap-3">
-          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-xs font-bold text-[var(--brand)]">
+          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-sm font-bold text-[var(--brand)]">
             {index + 1}
           </span>
           <div>
             <p className="font-semibold text-[var(--text)]">{step.title}</p>
-            <p className="mt-1 leading-7">{step.body}</p>
+            <p className="mt-1 leading-7">{step.detail}</p>
           </div>
         </li>
       ))}
@@ -82,13 +84,15 @@ function SummaryList({ items }: { items: [string, string][] }) {
 }
 
 function makeTabs({
+  example,
   steps,
   analogyIntro,
   analogyRows,
   internals,
   summary,
 }: {
-  steps: { title: string; body: string }[];
+  example: Example;
+  steps: NetworkStep[];
   analogyIntro: string;
   analogyRows: [string, string][];
   internals: [string, string][];
@@ -97,7 +101,7 @@ function makeTabs({
   return [
     {
       id: "happening",
-      label: "What's Happening",
+      label: "Explanation",
       content: <StepList steps={steps} />,
     },
     {
@@ -115,6 +119,7 @@ function makeTabs({
       label: "Internals",
       content: <InternalsList items={internals} />,
     },
+    exampleTab(example),
     {
       id: "summary",
       label: "Summary",
@@ -126,10 +131,9 @@ function makeTabs({
 const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   tcp: {
     id: "tcp",
-    title: "TCP - Reliable Delivery",
-    subtitle: "How two devices establish a connection and deliver an ordered stream of data",
+    title: "TCP",
+    subtitle: "Follow a file transfer as TCP recovers missing bytes and delivers them in order.",
     chapter: "Chapter 03",
-    tags: ["Networking", "Transport", "TCP"],
     previous: { label: "Previous: HTTPS", href: "/https" },
     next: { label: "Next: UDP", href: "/udp" },
     stats: [
@@ -139,14 +143,8 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
       { label: "Best for", value: "Complete data", detail: "Web pages, files, and many APIs" },
     ],
     tabs: makeTabs({
-      steps: [
-        { title: "Client asks to connect", body: "The client sends SYN to begin a TCP connection and shares an initial sequence number." },
-        { title: "Server agrees", body: "The server replies with SYN-ACK: it acknowledges the client and shares its own starting sequence number." },
-        { title: "Connection is ready", body: "The client sends ACK. Both sides now know the connection is established." },
-        { title: "Data is numbered", body: "TCP divides the byte stream into segments. Sequence numbers let the receiver put bytes back in order." },
-        { title: "Receiver acknowledges bytes", body: "The receiver acknowledges the next byte it expects. If data is missing, TCP can send it again." },
-        { title: "Both sides close", body: "When the conversation is done, each direction is closed through TCP's connection shutdown process." },
-      ],
+      example: ["A file transfer sends nine bytes. The last segment goes missing.","1–3, 4–6 → ACK 7\n7–9 lost → timeout → retry 7–9 → ACK 10","Numbers are relative. ACK 10 means the receiving TCP stack has bytes through 9. Saving them to disk is a separate step."],
+      steps: networkSteps.tcp,
       analogyIntro: "Think of a phone call where both people say hello before talking. As information is exchanged, each side confirms what it has heard so missing words can be repeated and the conversation stays in order.",
       analogyRows: [
         ["Starting the call", "SYN / SYN-ACK / ACK"],
@@ -160,7 +158,7 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
         ["It provides a byte stream", "TCP preserves byte order, but it does not preserve application message boundaries. Applications define their own framing."],
         ["Sequence and acknowledgment numbers", "Sequence numbers identify positions in the stream. ACKs indicate which byte the receiver expects next."],
         ["Reliability has limits", "TCP retransmits unacknowledged data and detects corruption, but it cannot guarantee delivery if a connection or host fails."],
-        ["Flow and congestion control", "TCP adjusts sending based on receiver capacity and network congestion. The vehicle in this animation is only a visual metaphor for transport."],
+        ["Flow and congestion control", "TCP adjusts sending based on receiver capacity and network congestion. The blocks represent segments with relative byte numbers."],
       ],
       summary: [
         ["Handshake first", "SYN, SYN-ACK, ACK establish shared connection state."],
@@ -172,10 +170,9 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   },
   udp: {
     id: "udp",
-    title: "UDP - Lightweight Datagrams",
-    subtitle: "Why some applications send small messages without first setting up a connection",
+    title: "UDP",
+    subtitle: "Watch live map updates arrive out of order or disappear in transit.",
     chapter: "Chapter 04",
-    tags: ["Networking", "Transport", "UDP"],
     previous: { label: "Previous: TCP", href: "/tcp" },
     next: { label: "Next: DNS", href: "/dns" },
     stats: [
@@ -185,12 +182,8 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
       { label: "Best for", value: "Low delay", detail: "Voice, games, and live media" },
     ],
     tabs: makeTabs({
-      steps: [
-        { title: "Application prepares a datagram", body: "The application puts a small message into one self-contained UDP datagram." },
-        { title: "It is sent without a handshake", body: "UDP adds source and destination ports, then hands the datagram to IP. It does not first establish a connection." },
-        { title: "Datagrams travel independently", body: "The network may deliver them in a different order, delay them, or lose them." },
-        { title: "Receiver gets what arrives", body: "UDP does not acknowledge or resend missing datagrams. The application can choose whether to add its own recovery." },
-      ],
+      example: ["A live map sends numbered positions. Update 2 arrives before 1 and 3 never comes.","if (update.seq > latest) {\n  latest = update.seq\n  draw(update.position)\n}","The app discards stale positions using its own sequence field. UDP supplies no ordering."],
+      steps: networkSteps.udp,
       analogyIntro: "Imagine mailing separate postcards. Each postcard has an address and arrives on its own. You do not set up a phone call first, and the postal service does not promise the cards arrive together or in order.",
       analogyRows: [
         ["One postcard", "One UDP datagram"],
@@ -216,10 +209,9 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   },
   dns: {
     id: "dns",
-    title: "DNS - Finding a Server",
-    subtitle: "How a domain name is looked up and turned into an address a device can use",
+    title: "DNS",
+    subtitle: "Follow a resolver as it looks up the IPv4 address of example.com.",
     chapter: "Chapter 05",
-    tags: ["Networking", "Infrastructure", "DNS"],
     previous: { label: "Previous: UDP", href: "/udp" },
     next: { label: "Next: WebSocket", href: "/websocket" },
     stats: [
@@ -229,13 +221,8 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
       { label: "Speed", value: "Caching", detail: "Recent answers can be reused" },
     ],
     tabs: makeTabs({
-      steps: [
-        { title: "Device asks its resolver", body: "The browser needs an address for a domain. It checks available caches, then asks a recursive DNS resolver." },
-        { title: "Resolver asks the DNS hierarchy", body: "If it has no cached answer, the resolver asks a root server where to find the domain's top-level domain servers." },
-        { title: "TLD points to the authority", body: "The TLD server points the resolver to the domain's authoritative name server." },
-        { title: "Authority provides the record", body: "The authoritative server returns the requested DNS record, such as an A or AAAA address record." },
-        { title: "Answer returns and is cached", body: "The resolver sends the answer to the device and may cache it for the record's TTL. The device can then connect to the returned address." },
-      ],
+      example: ["Inspect the IPv4 answer for a public name.","dig example.com A +noall +answer","The response includes a TTL in seconds. A cached answer may show a shorter remaining TTL. The IP in the scene is illustrative."],
+      steps: networkSteps.dns,
       analogyIntro: "Finding a building by name is like asking an information desk. If the desk does not know the exact address, it asks increasingly specific directories until one lists the location, then brings the answer back.",
       analogyRows: [
         ["You asking for a place", "Device or browser"],
@@ -262,11 +249,11 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   },
   websocket: {
     id: "websocket",
-    title: "WebSocket - Live Two-Way Communication",
-    subtitle: "How a browser and server keep one channel open to exchange messages both ways",
+    title: "WebSocket",
+    subtitle: "See how a browser receives live scores over one open connection.",
     chapter: "Chapter 06",
-    tags: ["Networking", "Application Protocol", "WebSocket"],
     previous: { label: "Previous: DNS", href: "/dns" },
+    next: { label: "Next: IP routing", href: "/learn/network-routing" },
     stats: [
       { label: "Start", value: "HTTP upgrade", detail: "Client requests a protocol switch" },
       { label: "Channel", value: "Persistent connection", detail: "Stays open between messages" },
@@ -274,13 +261,8 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
       { label: "Best for", value: "Live updates", detail: "Chat, collaboration, and dashboards" },
     ],
     tabs: makeTabs({
-      steps: [
-        { title: "Browser requests an upgrade", body: "The browser starts with an HTTP request that asks the server to switch protocols to WebSocket." },
-        { title: "Server accepts the switch", body: "If supported, the server responds with HTTP 101 Switching Protocols. The WebSocket connection is now established." },
-        { title: "The connection stays open", body: "The browser and server can send WebSocket frames over the same connection without opening a fresh HTTP request for each message." },
-        { title: "Either side can send", body: "The client and server can each send a message whenever they need to. The other side does not have to poll first." },
-        { title: "Connection closes", body: "When the conversation is over, either endpoint can send a close frame and end the session." },
-      ],
+      example: ["Subscribe to live scores from a server that accepts a text command.","const ws = new WebSocket('wss://example.com/scores')\nws.onopen = () => ws.send('subscribe:final')\nws.onmessage = e => showScore(e.data)","Replace the sample URL with your service. Updates can arrive at any time until the channel closes."],
+      steps: networkSteps.websocket,
       analogyIntro: "A normal web request is like sending a letter and waiting for a reply. A WebSocket is more like opening a phone line: after both sides connect, either can speak whenever something changes.",
       analogyRows: [
         ["Asking to open the phone line", "HTTP Upgrade request"],
