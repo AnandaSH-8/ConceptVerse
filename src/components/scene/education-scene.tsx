@@ -1,16 +1,14 @@
 "use client";
 
-import { OrbitControls } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { MathUtils, Vector3, type Group } from "three";
-import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import { useRef, useState } from "react";
+import { MathUtils, type Group } from "three";
 
 import type { NetworkStep } from "@/data/network-steps";
 import { NetworkMessage } from "./network-message";
 import type { ThemeMode } from "@/hooks/use-theme";
 import { SceneControls } from "./scene-controls";
-import { FitView } from "./fit-view";
+import { Camera, Inspectable, Label, LabelPositions, type Inspection as SceneInspection } from "./scene-interaction";
 import { Certificate, Computer, Envelope, Padlock, ServerRack, Stand, TrafficKey } from "./http-models";
 
 const httpObjects = {
@@ -97,85 +95,7 @@ const httpSteps: ExchangeStep[] = [
   },
 ];
 
-type Inspection = {
-  focus: ObjectId | null;
-  describe: (id: ObjectId) => { label: string; description: string };
-  hover: (id: ObjectId | null) => void;
-  select: (id: ObjectId) => void;
-};
-
-function Inspectable({ id, inspection, children }: {
-  id: ObjectId;
-  inspection: Inspection;
-  children: ReactNode;
-}) {
-  return (
-    <group
-      onPointerOver={event => { event.stopPropagation(); inspection.hover(id); }}
-      onPointerOut={() => inspection.hover(null)}
-      onClick={event => {
-        event.stopPropagation();
-        if (event.delta < 5) inspection.select(id);
-      }}
-    >
-      {children}
-    </group>
-  );
-}
-
-// Keep labels in the page's focus order and outside the canvas pointer handlers.
-// Project the anchor points each frame so labels follow the camera at a fixed font size.
-function LabelPositions({ layer }: { layer: RefObject<HTMLDivElement | null> }) {
-  const point = useRef(new Vector3());
-  useFrame(({ camera, size }) => {
-    const labels = layer.current;
-    if (!labels) return;
-    camera.updateMatrixWorld();
-    for (const node of labels.children) {
-      const label = node as HTMLElement;
-      const above = label.dataset.above === "true";
-      const x = Number(label.dataset.x);
-      const y = above ? 1.85 : x ? -1.98 : -1.1;
-      const p = point.current.set(x, y, 0).project(camera);
-      const left = (1 + p.x) * size.width / 2;
-      const top = (1 - p.y) * size.height / 2 + (above ? -30 : x === 0 && size.width < 390 ? 52 : 30);
-      const position = `translate3d(${Math.round(left)}px,${Math.round(top)}px,0) translate(-50%,-50%)`;
-      if (label.style.transform !== position) label.style.setProperty("transform", position);
-    }
-  });
-  return null;
-}
-
-function Label({ id, text, x = 0, above = false, active, inspection }: {
-  id: ObjectId;
-  text: ReactNode;
-  x?: number;
-  above?: boolean;
-  active: boolean;
-  inspection: Inspection;
-}) {
-  const focused = inspection.focus === id;
-  return (
-    <button
-      type="button"
-      data-x={x}
-      data-above={above}
-      aria-label={`Inspect ${inspection.describe(id).label}`}
-      onPointerEnter={event => { if (event.pointerType === "mouse") inspection.hover(id); }}
-      onPointerLeave={() => inspection.hover(null)}
-      onFocus={event => { if (event.currentTarget.matches(":focus-visible")) inspection.hover(id); }}
-      onBlur={() => inspection.hover(null)}
-      onClick={() => inspection.select(id)}
-      className="pointer-events-auto absolute top-0 left-0 whitespace-nowrap rounded-lg border bg-[var(--panel-strong)] px-2 py-1.5 text-sm font-semibold shadow-sm sm:px-3 sm:text-base"
-      style={{
-        borderColor: focused || active ? "var(--brand)" : "var(--border)",
-        color: focused ? "var(--brand)" : "var(--text)",
-      }}
-    >
-      {text}
-    </button>
-  );
-}
+type Inspection = SceneInspection<ObjectId>;
 
 const secondsPerStep = 5.6;
 const endpoint = 4.55;
@@ -234,41 +154,6 @@ function Message({ step, playing, onAdvance, inspection }: {
         )}
       </Inspectable>
     </group>
-  );
-}
-
-function Camera({ rotate, reset }: { rotate: boolean; reset: number }) {
-  const controls = useRef<OrbitControlsImpl>(null);
-  useEffect(() => { controls.current?.reset(); }, [reset]);
-
-  // Reverse the orbit before the two endpoints line up in projection.
-  useFrame(() => {
-    const orbit = controls.current;
-    if (!orbit || !rotate) return;
-    const angle = orbit.getAzimuthalAngle();
-    if (angle > 0.42) orbit.autoRotateSpeed = 0.52;
-    if (angle < -0.42) orbit.autoRotateSpeed = -0.52;
-  });
-
-  return (
-    <>
-      <FitView aspect={1.56} maxZoom={1.42} />
-      <OrbitControls
-        ref={controls}
-        autoRotate={rotate}
-        autoRotateSpeed={0.52}
-        minDistance={8}
-        maxDistance={26}
-        minPolarAngle={0.85}
-        maxPolarAngle={Math.PI / 2}
-        minAzimuthAngle={-0.72}
-        maxAzimuthAngle={0.72}
-        enableDamping
-        enableZoom
-        enableRotate
-        enablePan
-      />
-    </>
   );
 }
 

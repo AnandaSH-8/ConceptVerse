@@ -3,6 +3,7 @@
 import { Camera, Pause, Play, RefreshCw, StepForward } from "lucide-react";
 
 type SceneControlsProps = {
+  cameraOnly?: boolean;
   isPlaying: boolean;
   autoRotate: boolean;
   onTogglePlay: () => void;
@@ -12,6 +13,7 @@ type SceneControlsProps = {
 };
 
 export function SceneControls({
+  cameraOnly,
   isPlaying,
   onTogglePlay,
   onReplay,
@@ -24,6 +26,7 @@ export function SceneControls({
 
   return (
     <div className="grid grid-cols-2 items-stretch gap-1.5 rounded-2xl sm:flex sm:flex-wrap sm:justify-center sm:rounded-full border border-[var(--border)] bg-[var(--panel-strong)] p-1 shadow-[0_4px_14px_rgba(15,23,42,0.1)]">
+      {!cameraOnly && <>
       <button type="button" onClick={onTogglePlay} className={btn}>
         {isPlaying ? (
           <Pause className="h-4 w-4 shrink-0" />
@@ -36,6 +39,7 @@ export function SceneControls({
         <StepForward className="h-4 w-4 shrink-0" />
         Replay
       </button>
+      </>}
       <button type="button" onClick={onResetCamera} className={btn}>
         <Camera className="h-4 w-4 shrink-0" />
         Reset Camera

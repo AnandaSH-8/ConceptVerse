@@ -38,15 +38,15 @@ export default function HttpsPage() {
               <h1 className="mt-2 text-3xl font-semibold tracking-tight text-[var(--text)] md:text-5xl">
                 HTTPS + TLS
               </h1>
-              <p className="mt-2 text-base leading-6 text-[var(--text-soft)]">
-                See how TLS protects a browser’s conversation with a web server.
+              <p className="mt-2 max-w-2xl text-base leading-6 text-[var(--text-soft)]">
+                Hypertext Transfer Protocol Secure (HTTPS) protects data exchanged between your browser and a website. It uses Transport Layer Security (TLS) to verify the site’s identity and encrypt information such as your password.
               </p>
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2 text-sm font-medium">
               <button
                 type="button"
-                onClick={() => router.push("/")}
+                onClick={() => router.push("/http")}
                 className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--panel-soft)] px-3 py-2.5 text-sm font-medium text-[var(--text)] transition hover:border-[var(--brand)]/45 hover:text-[var(--brand)]"
               >
                 <ArrowLeft className="h-4 w-4" />

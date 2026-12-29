@@ -1,3 +1,4 @@
+import { components, introTitle, steps, type Id } from "./application-flow";
 import type { LearningLesson } from "./learning-lessons";
 
 type Node = [name: string, role: string, detail: string];
@@ -18,20 +19,16 @@ function story(
   };
 }
 
+const introIds = Object.keys(components) as Id[];
+
 export const additions: LearningLesson[] = [
   story(
-    "intro", "Introduction", "From click to confirmation", "Track a note from your browser to permanent storage. Drag to orbit, scroll to zoom and select an object to inspect it.", "pipeline",
-    [
-      ["Browser","Interface","The Save button starts a request. The page can keep responding while it waits."],
-      ["API server","Decision","The server checks who can edit the note and validates its contents."],
-      ["Database","Persistence","The database keeps the new version after the page closes."],
-    ],
-    [
-      [0,1,"PUT /notes/7","Press Save","The browser sends the new text and the note identifier to the API."],
-      [1,2,"Write","Check the edit","The server checks permission and asks the database to update note 7."],
-      [2,1,"Committed","Wait for storage","The database reports a successful commit to the server."],
-      [1,0,"204","Show Saved","The API replies with a success status. Now the browser can show Saved."],
-    ],
+    "intro", "Introduction", introTitle, "Follow a web app from its first page load to a saved edit and a searchable update.", "pipeline",
+    introIds.map(id => [components[id].label, "Application component", components[id].description]),
+    steps.map(step => [
+      introIds.indexOf(step.path[0]), introIds.indexOf(step.path[step.path.length - 1]),
+      step.title, step.detail, step.explanation,
+    ]),
     "A librarian checks your card, records a loan and hands you a receipt. Each handoff in the scene represents communication between programs.",
     [
       ["Request and response","HTTP defines methods and status codes. A 204 response has no body."],
@@ -44,7 +41,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "network-routing", "Networking", "IP routing", "Follow an IPv4 packet through two routers on its way to another network.", "network",
+    "network-routing", "Networking", "IP routing", "Internet Protocol (IP) routing is how devices called routers decide where to send each small piece of data, called a packet. Each router checks the destination address and chooses the next stop.", "network",
     [
       ["Laptop","Source","The destination lies outside the local subnet."],
       ["Gateway","First hop","A default route names the router for off-link traffic."],
@@ -68,7 +65,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "browser-events", "Browser", "Event propagation", "Follow one click down to a button and back to its ancestors.", "layers",
+    "browser-events", "Browser", "Event propagation", "Event propagation is how a browser passes an action, such as a click, through the parts of a page. When you click a button inside a menu, both the button and the menu can respond.", "layers",
     [
       ["Document","Ancestor","A capture listener here observes clicks early."],
       ["Toolbar","Parent","One delegated listener can handle multiple buttons."],
@@ -92,7 +89,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "react-hydration", "React", "Server rendering & hydration", "Connect a server-rendered cart button to client-side React.", "network",
+    "react-hydration", "React", "Server rendering & hydration", "Server rendering creates a page on the server so your browser can show it quickly. Hydration is when React connects its code to that existing page so buttons and forms respond to you.", "network",
     [
       ["Server","Renderer","Creates initial HTML with the current count."],
       ["Browser","Parser","Displays the markup before all client JavaScript is ready."],
@@ -117,7 +114,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "backend-streams", "Backend", "Streams & backpressure", "Copy a large export while the destination writes more slowly than the source reads.", "pipeline",
+    "backend-streams", "Backend", "Streams & backpressure", "A stream moves data in small chunks so a server can copy a large file without loading it all into memory. Backpressure is a signal to slow down when the receiving end can’t keep up.", "pipeline",
     [
       ["File reader","Producer","A readable stream yields chunks of the file."],
       ["Buffer","Waiting bytes","The writable queues chunks it cannot flush immediately."],
@@ -141,7 +138,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "db-tables", "Databases", "Tables & keys", "Connect two orders to one customer without copying their name.", "fork",
+    "db-tables", "Databases", "Tables & keys", "A table organizes information into rows and columns. A key identifies a row or links it to another table, so two orders can point to the same customer without copying their name.", "fork",
     [
       ["Customer 7","Primary key","One row identifies Ada by a unique non-null id."],
       ["Order 41","Foreign key","This row points to customer 7."],
@@ -164,7 +161,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "db-joins", "Databases", "Joining tables", "Build a shipping list by matching order IDs to customer names.", "merge",
+    "db-joins", "Databases", "Joining tables", "A join combines rows from different tables by matching a value they share. A shop can match each order’s customer number to a name and address to build a shipping list.", "merge",
     [
       ["Orders","Left input","Orders 41 and 42 both reference customer 7."],
       ["Customers","Right input","Customer 7 has the name Ada."],
@@ -188,7 +185,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "db-index", "Databases", "B-tree indexes", "Look up order 42 by choosing a range of sorted keys.", "fork",
+    "db-index", "Databases", "B-tree indexes", "A database index helps find records without checking every row. A B-tree index keeps values sorted in branches, so the database can narrow its search for order 42 one branch at a time.", "fork",
     [
       ["Root page","Separator","The boundary key 40 divides the child ranges."],
       ["IDs below 40","Leaf","Smaller entries can be skipped for this lookup."],
@@ -211,7 +208,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "db-transactions", "Databases", "Transactions & rollback", "Follow an order change that is cancelled before commit.", "network",
+    "db-transactions", "Databases", "Transactions & rollback", "A transaction groups database changes so they succeed or fail together. A commit saves the changes. A rollback cancels them so a failed order doesn’t leave stock marked as sold.", "network",
     [
       ["Orders","Before","Order 42 belongs to customer 7."],
       ["Transaction","Pending work","A transaction groups changes into one unit."],
@@ -236,7 +233,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "db-replication", "Databases", "Replication & lag", "See how a just-created order can be missing from a read replica.", "network",
+    "db-replication", "Databases", "Replication & lag", "Replication keeps copies of a database on different servers. The delay before a copy receives a change is called replication lag. It can make a new order briefly disappear from a list read from that copy.", "network",
     [
       ["Checkout","Writer","Creates order 43 on the primary."],
       ["Primary","Write database","Records the transaction in a log."],
@@ -261,7 +258,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "aws-regions", "AWS", "Regions & Availability Zones", "Place two copies of a storefront in separate locations within one AWS Region.", "fork",
+    "aws-regions", "AWS", "Regions & Availability Zones", "An Amazon Web Services (AWS) Region is a geographic area with separate groups of data centers called Availability Zones. Running a shop in two zones can keep it online if one zone fails.", "fork",
     [
       ["Region","Geography","A geographic area containing multiple Availability Zones."],
       ["Zone A","First location","Here one instance runs the storefront."],
@@ -284,7 +281,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "aws-vpc", "AWS", "VPCs & subnets", "Split a private network into address ranges for a public front end and a private app.", "fork",
+    "aws-vpc", "AWS", "VPCs & subnets", "A Virtual Private Cloud (VPC) is a network you control in Amazon Web Services. A subnet is a smaller range of addresses inside it. Separate subnets help you control which parts of an app the internet can reach.", "fork",
     [
       ["VPC","Regional network","The VPC uses 10.0.0.0/16."],
       ["Public subnet","Entry point","Its route table sends internet traffic to an internet gateway."],
@@ -307,7 +304,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "aws-ec2", "AWS", "EC2 instances", "Launch a virtual machine from an image and see where its files live.", "pipeline",
+    "aws-ec2", "AWS", "EC2 instances", "Amazon Elastic Compute Cloud (EC2) lets you rent virtual computers called instances. You can start one from a saved setup called an image and use it to run a website.", "pipeline",
     [
       ["AMI","Template","The Amazon Machine Image describes a bootable system."],
       ["EC2 instance","Compute","An instance type determines CPU and memory capacity."],
@@ -330,7 +327,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "aws-s3", "AWS", "S3 objects", "Store a report under a key and download it later.", "pipeline",
+    "aws-s3", "AWS", "S3 objects", "Amazon Simple Storage Service (S3) stores files and information about them as objects. Each object has a name called a key inside a collection called a bucket, so an app can find a report later.", "pipeline",
     [
       ["Uploader","Writer","An authorized application supplies the file bytes."],
       ["S3 bucket","Namespace","A general purpose bucket holds objects under unique keys."],
@@ -353,7 +350,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "aws-iam", "AWS", "IAM roles & policies", "Give a report reader temporary access to one S3 prefix.", "pipeline",
+    "aws-iam", "AWS", "IAM roles & policies", "Identity and Access Management (IAM) controls access to cloud resources. A role is an identity an app can use temporarily. Policies are rules that can let it read reports while preventing changes.", "pipeline",
     [
       ["Workload","Caller","The application runs using a role session."],
       ["IAM role","Identity","A trust policy controls who may assume the role."],
@@ -377,7 +374,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "aws-lambda", "AWS", "Lambda triggers", "Create thumbnails automatically when a photo arrives.", "pipeline",
+    "aws-lambda", "AWS", "Lambda triggers", "Lambda is an Amazon Web Services (AWS) tool that runs your code when something happens, without requiring you to manage a server. A trigger is what starts that work. For example, uploading a photo can trigger code that creates a thumbnail.", "pipeline",
     [
       ["Input bucket","Source","Object creation emits an event containing bucket and key."],
       ["Lambda","Function","The handler reads the original photo and resizes it."],
@@ -400,7 +397,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "docker-images", "Docker", "Image layers", "Build an image for a Node app, then change only its source.", "layers",
+    "docker-images", "Docker", "Image layers", "A Docker image is a package of files and settings used to start an app. Its files are built up in layers, so changing your code can leave the layer containing shared tools ready to reuse.", "layers",
     [
       ["App files","Top layer","COPY brings application code into the image."],
       ["Dependencies","Install layer","npm ci uses the package manifests."],
@@ -425,7 +422,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "docker-containers", "Docker", "Running containers", "Run two isolated copies of one image on the same host.", "fork",
+    "docker-containers", "Docker", "Running containers", "A container is an isolated environment where an app runs. Docker can start two containers from the same package, called an image, so each copy runs with its own processes and files.", "fork",
     [
       ["Image","Shared template","The filesystem layers can be reused across containers."],
       ["Container A","First process","This process writes to its own writable layer."],
@@ -449,7 +446,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "docker-ports", "Docker", "Port publishing", "Reach a containerized API from a browser on the host.", "pipeline",
+    "docker-ports", "Docker", "Port publishing", "A port is a numbered place where a program listens for connections. Publishing a port connects a port on your computer to one inside a Docker container so your browser can reach the app.", "pipeline",
     [
       ["Browser","Caller","Connects to the host loopback interface."],
       ["Host 8080","Published port","Docker maps incoming TCP connections to the container."],
@@ -473,7 +470,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "docker-volumes", "Docker", "Persistent volumes", "Keep a note while replacing its container.", "merge",
+    "docker-volumes", "Docker", "Persistent volumes", "A Docker volume stores files separately from a container’s own files. When you replace the container, the new one can use the same volume to recover saved notes.", "merge",
     [
       ["Container A","Writer","Mounts the named volume at /data."],
       ["Container B","Reader","Mounts the same volume after A is removed."],
@@ -496,7 +493,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "docker-compose", "Docker", "Compose networking", "Find a cache by service name on a shared Compose network.", "network",
+    "docker-compose", "Docker", "Compose networking", "Docker Compose starts the different parts of an app together. On a shared Compose network, one part can find another by its service name, so it doesn’t need to know a changing network address.", "network",
     [
       ["API","Client service","Looks up the name cache."],
       ["DNS","Service discovery","The embedded DNS service resolves names on the network."],
@@ -521,7 +518,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "k8s-pods", "Kubernetes", "Pods & nodes", "Schedule a Pod containing a web server and a helper on one machine.", "tree",
+    "k8s-pods", "Kubernetes", "Pods & nodes", "A node is a machine that runs applications in Kubernetes. A Pod is a group of one or more containers that run together on a node and share a network address, such as a web server and its helper.", "tree",
     [
       ["Scheduler","Placement","Chooses an eligible node for an unassigned Pod."],
       ["Node A","Worker","Its kubelet asks the runtime to start the Pod’s containers."],
@@ -545,7 +542,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "k8s-deployments", "Kubernetes", "Deployments & replicas", "Watch the control plane replace a missing copy of an application.", "tree",
+    "k8s-deployments", "Kubernetes", "Deployments & replicas", "A Kubernetes Deployment describes which version of an app to run and how many copies, called replicas, to keep. If one copy fails, Kubernetes works to replace it.", "tree",
     [
       ["Deployment","Desired state","Specifies a Pod template and a target replica count."],
       ["ReplicaSet","Controller","Compares the number of matching Pods with its target."],
@@ -571,7 +568,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "k8s-services", "Kubernetes", "Services & discovery", "Give a changing set of web Pods one stable name.", "tree",
+    "k8s-services", "Kubernetes", "Services & discovery", "A Kubernetes Service gives a group of running app copies a stable name and address. Service discovery lets other apps find that name even when Kubernetes replaces individual copies and their addresses change.", "tree",
     [
       ["API Pod","Caller","Uses web in the same namespace."],
       ["Service","Virtual endpoint","Matches Pods by labels and maps port 80 to 8080."],
@@ -595,7 +592,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "k8s-rollouts", "Kubernetes", "Rolling updates", "Replace two web replicas one at a time while retaining serving capacity.", "compare",
+    "k8s-rollouts", "Kubernetes", "Rolling updates", "A rolling update replaces an old version of an app a few copies at a time. Kubernetes can wait until new copies are ready before removing old ones, helping the app stay available during the change.", "compare",
     [
       ["Old A","Version 1","One of two original Pods."],
       ["Old B","Version 1","Serves until the next replacement is available."],
@@ -620,7 +617,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "design-lb", "System Design", "Load balancing", "Route requests to healthy copies of a web application.", "tree",
+    "design-lb", "System Design", "Load balancing", "Load balancing spreads incoming requests across several servers. When many people visit a shop at once, a load balancer can share the traffic and steer requests away from unhealthy servers.", "tree",
     [
       ["Clients","Demand","Independent clients request the same site."],
       ["Balancer","Routing","Accepts traffic and selects a healthy upstream."],
@@ -646,7 +643,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "design-cdn", "System Design", "Edge caching & CDNs", "Compare two visitors requesting the same public image from a nearby edge location.", "pipeline",
+    "design-cdn", "System Design", "Edge caching & CDNs", "A content delivery network (CDN) is a group of servers in different locations. Edge caching means saving copies of files near visitors, so a popular image can load without a trip back to the original server.", "pipeline",
     [
       ["Visitors","Clients","Two browsers request the same versioned URL."],
       ["Edge cache","Shared copy","Checks its cache key and freshness policy."],
@@ -670,7 +667,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "design-sharding", "System Design", "Sharding", "Split customer orders across two independent databases by customer ID.", "fork",
+    "design-sharding", "System Design", "Sharding", "Sharding divides a large collection of data across separate databases called shards. A shop might use customer numbers to decide where to store orders, spreading storage and work across machines.", "fork",
     [
       ["Router","Partition rule","Computes a destination from the customer ID."],
       ["Database 0","Even IDs","Contains orders for customer 8."],
@@ -694,7 +691,7 @@ export const additions: LearningLesson[] = [
     ],
   ),
   story(
-    "design-failure", "System Design", "Circuit breakers", "Protect checkout when the recommendations service stops responding.", "loop",
+    "design-failure", "System Design", "Circuit breakers", "A circuit breaker temporarily stops calls to a service that keeps failing. A shop can keep checkout running without recommendations, then try a few calls later to see whether the service has recovered.", "loop",
     [
       ["Closed","Normal","Calls pass through while their outcomes are measured."],
       ["Open","Fail fast","Calls skip the dependency and use a fallback."],

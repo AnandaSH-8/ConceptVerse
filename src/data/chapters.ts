@@ -24,6 +24,6 @@ export const chapters: Chapter[] = [
 }));
 
 export function routeFor(id: string) {
-  if (id === "http") return "/";
+  if (id === "intro") return "/";
   return networking.some(([slug]) => slug === id) ? `/${id}` : `/learn/${id}`;
 }

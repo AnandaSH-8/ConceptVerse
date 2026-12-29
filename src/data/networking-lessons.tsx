@@ -132,7 +132,7 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   tcp: {
     id: "tcp",
     title: "TCP",
-    subtitle: "Follow a file transfer as TCP recovers missing bytes and delivers them in order.",
+    subtitle: "The Transmission Control Protocol (TCP) gives two devices a reliable, ordered way to exchange data. If part of a file goes missing during a download, TCP can send that part again.",
     chapter: "Chapter 03",
     previous: { label: "Previous: HTTPS", href: "/https" },
     next: { label: "Next: UDP", href: "/udp" },
@@ -171,7 +171,7 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   udp: {
     id: "udp",
     title: "UDP",
-    subtitle: "Watch live map updates arrive out of order or disappear in transit.",
+    subtitle: "The User Datagram Protocol (UDP) sends separate messages without guaranteeing that they arrive or stay in order. A live map can use a fresh location update even if an older one went missing.",
     chapter: "Chapter 04",
     previous: { label: "Previous: TCP", href: "/tcp" },
     next: { label: "Next: DNS", href: "/dns" },
@@ -210,7 +210,7 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   dns: {
     id: "dns",
     title: "DNS",
-    subtitle: "Follow a resolver as it looks up the IPv4 address of example.com.",
+    subtitle: "The Domain Name System (DNS) helps your browser find a website by name. It looks up an Internet Protocol (IP) address for a name like example.com so your device knows where to connect.",
     chapter: "Chapter 05",
     previous: { label: "Previous: UDP", href: "/udp" },
     next: { label: "Next: WebSocket", href: "/websocket" },
@@ -250,7 +250,7 @@ const lessons: Record<NetworkingConceptId, NetworkingLesson> = {
   websocket: {
     id: "websocket",
     title: "WebSocket",
-    subtitle: "See how a browser receives live scores over one open connection.",
+    subtitle: "WebSocket keeps a connection open so a browser and a server can send messages to each other at any time. A sports site can send a new score as soon as a team scores.",
     chapter: "Chapter 06",
     previous: { label: "Previous: DNS", href: "/dns" },
     next: { label: "Next: IP routing", href: "/learn/network-routing" },

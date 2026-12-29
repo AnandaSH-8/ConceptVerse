@@ -1,5 +1,6 @@
-import { BookOpenText, Sparkles, ChevronRight, Globe, Server, Box, Cloud, Database, Cpu, Layers } from "lucide-react";
-import { useState, type ComponentType } from "react";
+import { kafkaLevels } from "@/data/kafka-lessons";
+import { Workflow, BookOpenText, Sparkles, ChevronRight, Globe, Server, Box, Cloud, Database, Cpu, Layers } from "lucide-react";
+import { Fragment, useState, type ComponentType } from "react";
 import { useRouter } from "next/navigation"
 
 import { chapters as catalog, routeFor } from "@/data/chapters";
@@ -12,25 +13,78 @@ type SidebarProps = {
 type Section = {
   id: string;
   label: string;
+  description: string;
   icon: ComponentType<Record<string, unknown>>;
   children?: { id: string; title: string; icon?: ComponentType<Record<string, unknown>> }[];
 };
 
 const DEFAULT_SECTIONS: Section[] = [
-  { id: "introduction", label: "Introduction", icon: BookOpenText },
+  {
+    id: "introduction",
+    label: "Introduction",
+    description: "ConceptVerse uses interactive 3D lessons to show how the parts of a web app work together.",
+    icon: BookOpenText,
+  },
   {
     id: "networking",
     label: "Networking",
+    description: "Networking lets devices exchange data using shared rules called protocols.",
     icon: Globe,
   },
-  { id: "browser", label: "Browser", icon: Cpu },
-  { id: "react", label: "React", icon: Layers },
-  { id: "backend", label: "Backend", icon: Server },
-  { id: "databases", label: "Databases", icon: Database },
-  { id: "aws", label: "AWS", icon: Cloud },
-  { id: "docker", label: "Docker", icon: Box },
-  { id: "kubernetes", label: "Kubernetes", icon: Layers },
-  { id: "system-design", label: "System Design", icon: Cpu },
+  {
+    id: "browser",
+    label: "Browser",
+    description: "A browser is the app that turns website files into pages you can read and interact with.",
+    icon: Cpu,
+  },
+  {
+    id: "react",
+    label: "React",
+    description: "React is a JavaScript library for building screens from reusable pieces called components.",
+    icon: Layers,
+  },
+  {
+    id: "backend",
+    label: "Backend",
+    description: "The backend runs on servers and handles tasks like checking passwords and saving orders.",
+    icon: Server,
+  },
+  {
+    id: "kafka",
+    label: "Apache Kafka",
+    description: "Apache Kafka stores events, such as new orders, so different apps can read them at their own pace.",
+    icon: Workflow,
+  },
+  {
+    id: "databases",
+    label: "Databases",
+    description: "A database organizes information so apps can save, find and update it later.",
+    icon: Database,
+  },
+  {
+    id: "aws",
+    label: "AWS",
+    description: "Amazon Web Services (AWS) lets you rent computing power, storage and other tools over the internet.",
+    icon: Cloud,
+  },
+  {
+    id: "docker",
+    label: "Docker",
+    description: "Docker packages an app with the files it needs so it can run consistently on different computers.",
+    icon: Box,
+  },
+  {
+    id: "kubernetes",
+    label: "Kubernetes",
+    description: "Kubernetes manages apps packaged in containers and keeps them running across machines.",
+    icon: Layers,
+  },
+  {
+    id: "system-design",
+    label: "System Design",
+    description: "System design is the process of choosing how the parts of an app work together as traffic grows or failures occur.",
+    icon: Cpu,
+  },
 ];
 
 for (const section of DEFAULT_SECTIONS) {
@@ -91,12 +145,18 @@ export function Sidebar({ chapters }: SidebarProps) {
                 className="overflow-hidden transition-all duration-300"
                 hidden={!isOpen}
               >
-                <div className="mt-2 space-y-1 pl-12 pr-3">
-                  {section.children?.map((child) => {
+                <p data-category-intro={section.id} className="mt-2 px-3 text-sm leading-5 text-[var(--text-soft)]">
+                  {section.description}
+                </p>
+                <div className={`mt-2 space-y-1 pl-12 pr-3 ${section.id === "kafka" ? "max-h-72 overflow-y-auto lg:max-h-none" : ""}`}>
+                  {section.children?.map((child, index) => {
                     const isActive = chapters.some((c) => c.id === child.id && c.isActive);
                     return (
+                      <Fragment key={child.id}>
+                      {section.id === "kafka" && index % 4 === 0 && (
+                        <p className="px-2 pt-3 text-xs font-semibold uppercase tracking-wider text-[var(--brand)]">{kafkaLevels[index / 4]}</p>
+                      )}
                       <button
-                        key={child.id}
                         aria-current={isActive ? "page" : undefined}
                         onClick={() => router.push(routeFor(child.id))}
                         className={`flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-all duration-200 ${
@@ -110,6 +170,7 @@ export function Sidebar({ chapters }: SidebarProps) {
                           <span className="text-[15px]">{child.title}</span>
                         </div>
                       </button>
+                      </Fragment>
                     );
                   })}
                 </div>

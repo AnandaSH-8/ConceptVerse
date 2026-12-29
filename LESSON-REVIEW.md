@@ -5,7 +5,7 @@ Browser verification and any remaining checks are recorded separately below.
 
 ## Introduction
 
-- [x] From click to confirmation (`intro`)
+- [x] How a Web Application Works (`intro`)
 
 ## Networking
 
@@ -66,6 +66,33 @@ Browser verification and any remaining checks are recorded separately below.
 - [x] Rate Limiting (`backend-rate-limiting`)
 - [x] Streams & backpressure (`backend-streams`)
 
+## Apache Kafka
+
+- [x] What Kafka Does (`kafka-introduction`)
+- [x] Anatomy of an Event (`kafka-event`)
+- [x] Topics and Brokers (`kafka-topics`)
+- [x] Producers and Consumers (`kafka-producers`)
+- [x] Partitions (`kafka-partitions`)
+- [x] Keys and Ordering (`kafka-keys`)
+- [x] Offsets and Commits (`kafka-offsets`)
+- [x] Replay and Reset (`kafka-replay`)
+- [x] Independent Consumer Groups (`kafka-groups`)
+- [x] Partition Assignment (`kafka-assignment`)
+- [x] Rebalancing (`kafka-rebalancing`)
+- [x] Consumer Lag (`kafka-lag`)
+- [x] Leaders and Followers (`kafka-replication`)
+- [x] In-Sync Replicas (`kafka-isr`)
+- [x] Partition Leader Election (`kafka-election`)
+- [x] KRaft Controller Quorum (`kafka-kraft`)
+- [x] Producer Acknowledgements (`kafka-acks`)
+- [x] Retries and Idempotence (`kafka-idempotence`)
+- [x] Delivery Guarantees (`kafka-delivery`)
+- [x] Transactions and Exactly-Once Processing (`kafka-transactions`)
+- [x] Retention and Segments (`kafka-retention`)
+- [x] Log Compaction (`kafka-compaction`)
+- [x] Kafka Connect (`kafka-connect`)
+- [x] Kafka Streams and Windows (`kafka-streams`)
+
 ## Databases
 
 - [x] Tables & keys (`db-tables`)
@@ -107,10 +134,14 @@ Browser verification and any remaining checks are recorded separately below.
 
 ## Verification notes
 
+- Added plain-language introductions for all 96 topics and 11 sidebar categories. Checked every category toggle in Chrome at 320px and 1360px in both themes. Sampled lesson headers from 320px through 1360px and confirmed that Kafka Streams keeps a separate experiment prompt.
+
 - 43 original lessons reviewed and 29 added. No pending or blocked implementations.
-- Run `npm run lint`, then `npm run build`, then `node scripts/check-lessons.mjs`. All passed for 72 lesson pages. The last command compares each generated sidebar and its navigation labels and tabs with this list.
+- Run `npm run lint`, then `npm run build`, then `node scripts/check-lessons.mjs`. All passed for 96 lesson pages. The last command compares each generated sidebar and its navigation labels and tabs with this list.
 - Chrome smoke checks covered all lesson pages, the example tab and both themes across desktop and phone viewports. Reran flagged label checks after resizing. Verified WebGL stayed active for the six original Networking scenes at 390px after the loading fix.
 - After the HTTP and HTTPS model update, Chrome checks covered all 15 steps at 320px, including label bounds, overlap, touch inspection, mouse hover, replay and camera reset. Checked both themes at desktop and phone sizes and rechecked DNS, TCP, DOM and React Components on a narrow screen.
+- Verified Introduction playback through all 18 steps in Chrome, including Saved at step 14 and the chapter shortcut after indexing. Checked direct step selection and label bounds at 320, 390, 768, 1024 and 1400 pixels. Rechecked the updated browser actions and gateway labels at 320, 640 and 1400 pixels in light mode. Verified search and the HTTP and HTTPS navigation links.
+- Run `node scripts/check-kafka.mjs` with Node 22.18+ to verify the 24 guides and alternate recovery paths. Chrome checks exercised each experiment at a phone width, with additional checks of mode switching, inspection, reset and navigation. Kafka is simulated locally. The examples were not run against a live cluster.
 - Sampled hover, pinning, camera controls, replay, step progression and cross-page navigation on the introductory path. These were shared-control checks, not a manual walkthrough of every interaction and animation frame on every device. A development hydration warning during edits did not recur in the production retest.
 - Examples are teaching snippets. They were not run against live AWS, Docker, Kubernetes or database resources.
 

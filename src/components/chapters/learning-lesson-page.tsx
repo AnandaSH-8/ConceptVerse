@@ -15,6 +15,10 @@ import { chapters, routeFor } from "@/data/chapters";
 import type { LearningLesson } from "@/data/learning-lessons";
 import { useTheme } from "@/hooks/use-theme";
 
+const KafkaScene = dynamic(() => import("@/components/scene/kafka-scene"), {
+  ssr: false,
+  loading: () => <div className="grid min-h-96 place-items-center">Loading Kafka…</div>,
+});
 const LearningScene = dynamic(
   () => import("@/components/scene/learning-scene").then((module) => module.LearningScene),
   { ssr: false },
@@ -45,7 +49,7 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
       content: (
         <ol className="space-y-4 text-[var(--text-soft)]">
           {lesson.steps.map((step, index) => (
-            <li key={step.title} className="flex gap-3">
+            <li key={index} className="flex gap-3">
               <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-sm font-bold text-[var(--brand)]">{index + 1}</span>
               <div><p className="font-semibold text-[var(--text)]">{step.title}</p><p className="mt-1 leading-7">{step.body}</p></div>
             </li>
@@ -84,8 +88,8 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
       <TopNav />
       <div className="mx-auto flex max-w-[1600px] flex-1 flex-col lg:flex-row">
         <Sidebar chapters={lessonChapters} />
-        <main className="flex-1 px-3 py-6 sm:px-5 lg:px-8 lg:py-8">
-          <div className="mb-5 flex flex-wrap items-center gap-3"><Chip>{lesson.section}</Chip><Chip>{lesson.visual} model</Chip><Chip>{number} of {section.length}</Chip></div>
+        <main className="min-w-0 flex-1 px-3 py-6 sm:px-5 lg:px-8 lg:py-8">
+          <div className="mb-5 flex flex-wrap items-center gap-3"><Chip>{lesson.section}</Chip>{lesson.section !== "Apache Kafka" && <Chip>{lesson.visual} model</Chip>}<Chip>{number} of {section.length}</Chip></div>
           <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">{lesson.section} · Concept {String(number).padStart(2, "0")}</p>
@@ -102,6 +106,9 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
             </div>
           </div>
           <motion.section initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: "easeOut" }} className="rounded-[32px] border border-[var(--border)] bg-[var(--panel)] p-1 sm:p-4 shadow-[0_25px_70px_rgba(15,23,42,0.12)]">
+            {lesson.section === "Apache Kafka" ? (
+              <KafkaScene key={lesson.id} id={lesson.id} theme={theme} />
+            ) : <>
             <LearningScene key={`${lesson.id}-${sceneKey}`} lesson={lesson} playing={playing} autoRotate={autoRotate} resetSignal={resetSignal} theme={theme} />
             <div className="pb-1 pt-2 sm:px-2 sm:pb-2 sm:pt-4">
               <SceneControls
@@ -113,10 +120,11 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
                 onToggleAutoRotate={() => setAutoRotate((value) => !value)}
               />
             </div>
+            </>}
           </motion.section>
           <div className="mt-8"><InformationTabs tabs={tabs} activeTabId={activeTab} onChange={setActiveTab} /></div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {lesson.actors.map((actor, index) => (
+            {lesson.section !== "Apache Kafka" && lesson.actors.map((actor, index) => (
               <article key={actor.label} className="rounded-[24px] border border-[var(--border)] bg-[var(--panel)] p-5">
                 <p className="text-xs uppercase tracking-[0.12em] text-[var(--brand)]">{String(index + 1).padStart(2, "0")} · {actor.role}</p>
                 <p className="mt-3 text-lg font-semibold text-[var(--text)]">{actor.label}</p>
