@@ -4,6 +4,7 @@ export interface Chapter {
   id: string;
   title: string;
   category: string;
+  group?: string;
   duration: string;
   progress: number;
   isActive?: boolean;

@@ -1,13 +1,16 @@
+import { architectureLessons } from "./architecture-lessons";
 import { kafkaLessons } from "./kafka-lessons";
 import type { Example } from "@/components/ui/example";
 import { additions } from "./additional-lessons";
 
-export type LearningSection = "Introduction" | "Networking" | "Browser" | "React" | "Backend" | "Apache Kafka" | "Databases" | "AWS" | "Docker" | "Kubernetes" | "System Design";
+export type LearningSection = "Introduction" | "Networking" | "Browser" | "React" | "Backend" | "Apache Kafka" | "Databases" | "AWS" | "Docker" | "Kubernetes" | "System Design" | "Real-World Systems";
 export type LearningVisual = "pipeline" | "tree" | "compare" | "loop" | "layers" | "network" | "storage" | "merge" | "fork";
 
 export type LearningLesson = {
   id: string;
   section: LearningSection;
+  group?: string;
+  related?: string[];
   title: string;
   subtitle: string;
   visual: LearningVisual;
@@ -340,10 +343,10 @@ const originals: LearningLesson[] = [
     ["A client has used ten requests in a one-minute window.","HTTP/1.1 429 Too Many Requests\nRetry-After: 12","The client should wait at least 12 seconds before retrying. Avoid immediate retry loops."]),
 ];
 
-const sections: LearningSection[] = ["Introduction","Networking","Browser","React","Backend","Apache Kafka","Databases","AWS","Docker","Kubernetes","System Design"];
-export const learningLessons = sections.flatMap(section =>
-  [...originals, ...additions, ...kafkaLessons].filter(item => item.section === section)
-);
+const sections: LearningSection[] = ["Introduction","Networking","Browser","React","Backend","Apache Kafka","Databases","AWS","Docker","Kubernetes","System Design","Real-World Systems"];
+const upgraded = new Set(architectureLessons.map(lesson => lesson.id));
+const catalog = [...originals, ...additions.filter(a => !upgraded.has(a.id)), ...kafkaLessons, ...architectureLessons];
+export const learningLessons = sections.flatMap(section => catalog.filter(item => item.section === section));
 
 export function getLearningLesson(id: string): LearningLesson | undefined {
   return learningLessons.find((item) => item.id === id);

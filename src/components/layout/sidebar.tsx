@@ -1,5 +1,6 @@
 import { kafkaLevels } from "@/data/kafka-lessons";
-import { Workflow, BookOpenText, Sparkles, ChevronRight, Globe, Server, Box, Cloud, Database, Cpu, Layers } from "lucide-react";
+import { useSidebarVisibility } from "./sidebar-visibility";
+import { Network, Workflow, BookOpenText, Sparkles, ChevronRight, Globe, Server, Box, Cloud, Database, Cpu, Layers } from "lucide-react";
 import { Fragment, useState, type ComponentType } from "react";
 import { useRouter } from "next/navigation"
 
@@ -15,7 +16,7 @@ type Section = {
   label: string;
   description: string;
   icon: ComponentType<Record<string, unknown>>;
-  children?: { id: string; title: string; icon?: ComponentType<Record<string, unknown>> }[];
+  children?: { group?: string; id: string; title: string; icon?: ComponentType<Record<string, unknown>> }[];
 };
 
 const DEFAULT_SECTIONS: Section[] = [
@@ -85,6 +86,12 @@ const DEFAULT_SECTIONS: Section[] = [
     description: "System design is the process of choosing how the parts of an app work together as traffic grows or failures occur.",
     icon: Cpu,
   },
+  {
+    id: "real-world",
+    label: "Real-World Systems",
+    description: "Follow one action through a complete app. Change its traffic or break a service to see how it recovers.",
+    icon: Network,
+  },
 ];
 
 for (const section of DEFAULT_SECTIONS) {
@@ -92,6 +99,7 @@ for (const section of DEFAULT_SECTIONS) {
 }
 
 export function Sidebar({ chapters }: SidebarProps) {
+  const { open } = useSidebarVisibility();
   const router = useRouter();
   const active = chapters.find(c => c.isActive);
   const parent = DEFAULT_SECTIONS.find(s => s.children?.some(l => l.id === active?.id));
@@ -102,7 +110,7 @@ export function Sidebar({ chapters }: SidebarProps) {
   }
 
   return (
-    <aside className="flex w-full lg:max-w-[290px] lg:sticky lg:top-0 lg:h-screen flex-col border-r border-[var(--border)] bg-[var(--panel-soft)] px-4 py-6 backdrop-blur-xl overflow-y-auto">
+    <aside id="chapter-sidebar" hidden={!open} className="flex w-full lg:max-w-[290px] lg:sticky lg:top-0 lg:h-screen flex-col border-r border-[var(--border)] bg-[var(--panel-soft)] px-4 py-6 backdrop-blur-xl overflow-y-auto">
       <div className="mb-6 flex items-center justify-between px-1">
         <div>
           <p className="text-xs uppercase tracking-[0.28em] text-[var(--text-soft)]">Library</p>
@@ -148,13 +156,16 @@ export function Sidebar({ chapters }: SidebarProps) {
                 <p data-category-intro={section.id} className="mt-2 px-3 text-sm leading-5 text-[var(--text-soft)]">
                   {section.description}
                 </p>
-                <div className={`mt-2 space-y-1 pl-12 pr-3 ${section.id === "kafka" ? "max-h-72 overflow-y-auto lg:max-h-none" : ""}`}>
+                <div className={`mt-2 space-y-1 pl-12 pr-3 ${section.children && section.children.length >= 12 ? "max-h-72 overflow-y-auto lg:max-h-none" : ""}`}>
                   {section.children?.map((child, index) => {
+                    const heading = section.id === "kafka"
+                      ? (index % 4 === 0 ? kafkaLevels[index / 4] : undefined)
+                      : child.group !== section.children?.[index - 1]?.group ? child.group : undefined;
                     const isActive = chapters.some((c) => c.id === child.id && c.isActive);
                     return (
                       <Fragment key={child.id}>
-                      {section.id === "kafka" && index % 4 === 0 && (
-                        <p className="px-2 pt-3 text-xs font-semibold uppercase tracking-wider text-[var(--brand)]">{kafkaLevels[index / 4]}</p>
+                      {heading && (
+                        <p className="px-2 pt-3 text-xs font-semibold uppercase tracking-wider text-[var(--brand)]">{heading}</p>
                       )}
                       <button
                         aria-current={isActive ? "page" : undefined}

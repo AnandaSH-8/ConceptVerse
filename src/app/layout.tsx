@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SidebarProvider } from "@/components/layout/sidebar-visibility";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <SidebarProvider>{children}</SidebarProvider>
+      </body>
     </html>
   );
 }

@@ -1,6 +1,6 @@
 // Both modes run the same transitions. The guide is a reproducible sequence
 // of the actions offered in Experiment, starting from the same snapshot.
-export type Kind = "log" | "broker" | "client" | "store" | "controller" | "card" | "clock";
+export type Kind = "log" | "broker" | "client" | "store" | "controller" | "card" | "clock" | "fleet" | "gate" | "bucket" | "document" | "car" | "seat";
 export type Station = {
   name: string;
   kind: Kind;
@@ -18,12 +18,15 @@ export type Frame = {
   action: string;
 };
 type Update = [changes: State, caption: string, ...route: number[]];
-type Lab = {
+export type Lab = {
   id: string;
   title: string;
   intro: string;
   start: State;
   guide: string[];
+  controls?: { key: string; label: string; choices: string[] }[];
+  challenge?: string;
+  initialRoute?: number[];
   view: (s: State) => Station[];
   actions: (s: State) => Record<string, Update | false>;
   links?: (s: State) => number[][];
@@ -1389,7 +1392,7 @@ export const labs: Lab[] = [
 ];
 
 export function initial(lab: Lab): Frame {
-  return { state: lab.start, caption: lab.intro, route: [], action: "Start" };
+  return { state: lab.start, caption: lab.intro, route: lab.initialRoute ?? [], action: "Start" };
 }
 export function advance(lab: Lab, frame: Frame, action: string): Frame {
   const result = lab.actions(frame.state)[action];

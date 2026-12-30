@@ -8,6 +8,7 @@ import type { ThemeMode } from "@/hooks/use-theme";
 import { Camera, Inspectable, Label, LabelPositions, type Inspection } from "./scene-interaction";
 import { Block, Computer, ServerRack } from "./http-models";
 import { SceneControls } from "./scene-controls";
+import { architectureLabs } from "@/data/architecture-lessons";
 
 type Point = [number, number];
 const layouts: Record<number, Point[]> = {
@@ -32,6 +33,8 @@ const amber = "#ff9a35",
   mint = "#43daba",
   rose = "#ef6977";
 const colors = [amber, blue, mint, "#b098ff"];
+// Keep the fan-out targets on one row and the source below them at narrow widths.
+const fanOut = new Set(["design-sharding", "design-lb", "design-quorum", "design-pubsub"]);
 function Cursor({ position, level }: { position: number; level: number }) {
   const cursor = useRef<Group>(null);
   useFrame((_, dt) => {
@@ -71,7 +74,9 @@ function Model({
         MathUtils.damp(body.current.scale.x, dim ? 0.76 : active ? 1.04 : 0.94, 9, delta),
       );
   });
-  const size = kind === "clock" || groupSize ? 0 : Math.min(7, slots?.length ?? count);
+  const size =
+    ["seat", "clock", "fleet"].includes(kind) || groupSize ? 0 : Math.min(7, slots?.length ?? count);
+  const fleetSize = Math.min(5, count);
   return (
     <group ref={body}>
       <Block
@@ -102,6 +107,86 @@ function Model({
               />
             </group>
           ))
+        ) : kind === "car" ? (
+          <group rotation={[0, -0.32, 0]}>
+            <Block
+              at={[0, -0.24, 0]}
+              size={[3, 0.72, 1.4]}
+              color={item.name === "Driver 1" ? amber : blue}
+              radius={0.22}
+            />
+            <Block at={[-0.13, 0.24, 0]} size={[1.65, 0.72, 1.23]} color="#294966" radius={0.18} />
+            <Block at={[-0.13, 0.63, 0]} size={[1.6, 0.13, 1.2]} color="#dbeaff" />
+            {[-1, 1].map((x) =>
+              [-0.68, 0.68].map((z) => (
+                <mesh key={x + "-" + z} position={[x, -0.65, z]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[0.36, 0.36, 0.22, 24]} />
+                  <meshStandardMaterial color="#142437" />
+                </mesh>
+              )),
+            )}
+          </group>
+        ) : kind === "seat" ? (
+          <group rotation={[0, 0.42, 0]}>
+            <Block
+              at={[0, 0.18, -0.53]}
+              size={[1.96, 1.98, 0.52]}
+              radius={0.22}
+              color={count ? amber : mint}
+            />
+            <Block
+              at={[0, -0.45, 0.12]}
+              size={[1.96, 0.54, 1.5]}
+              radius={0.18}
+              color={count ? amber : mint}
+            />
+            {[-1, 1].map((x) => (
+              <Block key={x} at={[x, -0.51, 0]} size={[0.23, 1.15, 1.37]} color="#506788" />
+            ))}
+          </group>
+        ) : kind === "document" ? (
+          <group rotation={[0, -0.25, 0]}>
+            <Block at={[0, 0, 0]} size={[1.66, 2, 0.26]} color="#cee7ff" radius={0.1} />
+            <Block at={[-0.3, 0.64, 0.15]} size={[0.64, 0.2, 0.06]} color="#138cab" />
+            {[0.22, -0.13, -0.48].map((y) => (
+              <Block key={y} at={[0, y, 0.15]} size={[1.24, 0.1, 0.05]} color="#395783" />
+            ))}
+          </group>
+        ) : kind === "fleet" ? (
+          Array.from({ length: fleetSize }, (_, i) => (
+            <group
+              key={i}
+              scale={count === 1 ? 0.8 : fleetSize > 3 ? 1.45 / fleetSize : 0.46}
+              position={[
+                (i - (fleetSize - 1) / 2) * Math.min(1.12, 3.58 / fleetSize),
+                count === 1 ? 0 : -0.4,
+                0,
+              ]}
+            >
+              <ServerRack busy={tone !== "down"} accent={color} />
+            </group>
+          ))
+        ) : kind === "bucket" ? (
+          <>
+            <mesh>
+              <cylinderGeometry args={[1.15, 0.84, 1.8, 32]} />
+              <meshStandardMaterial color="#25779e" />
+            </mesh>
+            <mesh position={[0, 0.89, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[1.14, 0.09, 8, 32]} />
+              <meshStandardMaterial color={color} />
+            </mesh>
+          </>
+        ) : kind === "gate" ? (
+          <>
+            {[-1, 1].map((x) => (
+              <Block key={x} at={[x, 0, 0]} size={[0.4, 2, 0.74]} color="#91aed2" />
+            ))}
+            <Block at={[0, 1, 0]} size={[2.5, 0.3, 0.78]} color={color} />
+            <group position={[-0.86, -0.15, 0.42]} rotation={[0, 0, tone === "down" ? 0 : 1.12]}>
+              <Block at={[0.9, 0, 0]} size={[1.8, 0.16, 0.1]} color={color} lit />
+            </group>
+          </>
         ) : kind === "client" ? (
           <Computer loaded={tone !== "paused"} secure />
         ) : kind === "broker" || kind === "controller" ? (
@@ -217,8 +302,8 @@ function Travel({
 }
 const button =
   "rounded-xl border border-[var(--border)] px-3 py-2 text-sm font-semibold hover:border-[var(--brand)] disabled:opacity-40 aria-pressed:border-[var(--brand)] aria-pressed:bg-[var(--brand-soft)] aria-pressed:text-[var(--brand)]";
-export default function KafkaScene({ id, theme }: { id: string; theme: ThemeMode }) {
-  const lab = labs.find((l) => l.id === id)!;
+export default function LabScene({ id, theme }: { id: string; theme: ThemeMode }) {
+  const lab = labs.find((l) => l.id === id) ?? architectureLabs.find((l) => l.id === id)!;
   const frames = useMemo(() => walkthrough(lab), [lab]);
   const [index, setIndex] = useState(1);
   const [trial, setTrial] = useState(() => initial(lab));
@@ -242,28 +327,55 @@ export default function KafkaScene({ id, theme }: { id: string; theme: ThemeMode
       : id === "kafka-replay"
         ? [frame.state.next, frame.state.stock]
         : null;
-  const pipeline = id === "kafka-connect" || id === "kafka-producers";
-  const points: Point[] = pipeline
+  const pipeline =
+    id === "kafka-connect" || id === "kafka-producers" || (!!lab.controls && items.length === 4);
+  const points: Point[] = fanOut.has(id)
     ? [
-        [-3.5, 1.95],
-        [3.5, 1.95],
-        [3.5, -1.95],
-        [-3.5, -1.95],
+        [0, -1.95],
+        [-4.3, 1.95],
+        [0, 1.95],
+        [4.3, 1.95],
       ]
-    : assignment
+    : id === "design-hashing"
       ? [
-          [-3.9, 1.95],
-          [0, 1.95],
-          [3.9, 1.95],
-          [0, -1.95],
+          [-4.2, 1.95],
+          [4.2, 1.95],
+          [4.2, -1.95],
+          [-4.2, -1.95],
         ]
-      : parallel
+      : id === "aws-sns"
         ? [
-            [0, 2.75],
-            [0, 0],
-            [0, -2.75],
+            [0, 1.95],
+            [-3.5, -1.95],
+            [3.5, -1.95],
           ]
-        : layouts[items.length];
+        : id === "aws-regions"
+          ? [
+              [0, 1.95],
+              [-3.5, -1.95],
+              [3.5, -1.95],
+            ]
+          : pipeline
+            ? [
+                [-3.5, 1.95],
+                [3.5, 1.95],
+                [3.5, -1.95],
+                [-3.5, -1.95],
+              ]
+            : assignment
+              ? [
+                  [-3.9, 1.95],
+                  [0, 1.95],
+                  [3.9, 1.95],
+                  [0, -1.95],
+                ]
+              : parallel
+                ? [
+                    [0, 2.75],
+                    [0, 0],
+                    [0, -2.75],
+                  ]
+                : layouts[items.length];
   const links = lab.links?.(frame.state) ?? items.slice(1).map((_, i) => [i, i + 1]);
   const focus = pin ?? hover;
   const inspection: Inspection<number> = {
@@ -328,6 +440,26 @@ export default function KafkaScene({ id, theme }: { id: string; theme: ThemeMode
           <directionalLight position={[4, 7, 5]} intensity={2.3} />
           <directionalLight position={[-5, 3, -4]} intensity={1.7} color="#aecaff" />
           <Camera rotate={rotate} reset={reset} aspect={1.49} maxZoom={items.length === 2 ? 1.14 : 0.8} />
+          {id === "design-hashing" && frame.state.mode !== 2 && (
+            <group position={[0, 0, -0.52]}>
+              <mesh>
+                <torusGeometry args={[2.4, 0.05, 8, 80]} />
+                <meshBasicMaterial color="#52759d" />
+              </mesh>
+              {Array.from({ length: 12 }, (_, i) => {
+                const angle = (i * Math.PI) / 6;
+                const virtual = frame.state.mode === 1;
+                const c = frame.state.add && (virtual ? i === 0 || i === 6 : i >= 6 && i <= 8);
+                const a = virtual ? i % 6 < 3 : i < 6;
+                return (
+                  <mesh key={i} position={[2.4 * Math.sin(angle), 2.4 * Math.cos(angle), 0.1]}>
+                    <sphereGeometry args={[0.2, 12, 8]} />
+                    <meshBasicMaterial color={c ? amber : a ? mint : blue} />
+                  </mesh>
+                );
+              })}
+            </group>
+          )}
           {links.map(([a, b]) => {
             const [x, y] = points[a],
               [base, v] = points[b];
@@ -359,7 +491,7 @@ export default function KafkaScene({ id, theme }: { id: string; theme: ThemeMode
             );
           })}
           {items.map((item, i) => (
-            <group key={i} position={[...points[i], 0]} scale={parallel ? 0.76 : 0.83}>
+            <group key={i} position={[...points[i], 0]} scale={parallel || fanOut.has(id) ? 0.76 : 0.83}>
               <Inspectable id={i} inspection={inspection}>
                 <Model
                   replaced={!!frame.state.replaced}
@@ -428,20 +560,50 @@ export default function KafkaScene({ id, theme }: { id: string; theme: ThemeMode
       </div>
       {experiment ? (
         <div className="mb-4 flex flex-wrap justify-center gap-2" aria-label="Experiment actions">
-          {Object.entries(lab.actions(frame.state)).map(([name, update]) => (
-            <button
-              key={name}
-              disabled={!update}
-              className={button}
-              onClick={() => {
-                clear();
-                trialClock.current = 0;
-                setTrial(advance(lab, trial, name));
-              }}
-            >
-              {name}
-            </button>
-          ))}
+          {lab.controls ? (
+            <div className="w-full space-y-3 rounded-2xl bg-[var(--panel-soft)] p-3 sm:p-4">
+              <p className="text-sm leading-6 text-[var(--text-soft)]">{lab.challenge}</p>
+              {lab.controls.map(({ key, label, choices }) => (
+                <div
+                  role="group"
+                  aria-label={label}
+                  key={key}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span className="w-full text-sm font-semibold sm:w-36">{label}</span>
+                  {choices.map((choice, i) => (
+                    <button
+                      key={choice}
+                      className={button}
+                      aria-pressed={frame.state[key] === i}
+                      onClick={() => {
+                        clear();
+                        trialClock.current = 0;
+                        setTrial(advance(lab, trial, label + " · " + choice));
+                      }}
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+            Object.entries(lab.actions(frame.state)).map(([name, update]) => (
+              <button
+                key={name}
+                disabled={!update}
+                className={button}
+                onClick={() => {
+                  clear();
+                  trialClock.current = 0;
+                  setTrial(advance(lab, trial, name));
+                }}
+              >
+                {name}
+              </button>
+            ))
+          )}
           <button
             className={button + " text-[var(--brand)]"}
             onClick={() => {
@@ -488,10 +650,14 @@ export default function KafkaScene({ id, theme }: { id: string; theme: ThemeMode
       />
       <p className="mt-2 text-center text-sm text-[var(--text-soft)]">
         Select a model to inspect it. Drag to orbit.{" "}
-        {positions
-          ? "Orange marks the next read. Mint marks " +
-            (id === "kafka-offsets" ? "the commit." : "inventory.")
-          : "Tracks show up to seven records."}
+        {lab.controls
+          ? id === "design-hashing" && frame.state.mode !== 2
+            ? "Ring keys belong to A (mint), B (blue) or C (orange)."
+            : "The moving marker follows the steps. Counts and timing are illustrative."
+          : positions
+            ? "Orange marks the next read. Mint marks " +
+              (id === "kafka-offsets" ? "the commit." : "inventory.")
+            : "Tracks show up to seven records."}
       </p>
     </div>
   );

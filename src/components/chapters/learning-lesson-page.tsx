@@ -15,9 +15,9 @@ import { chapters, routeFor } from "@/data/chapters";
 import type { LearningLesson } from "@/data/learning-lessons";
 import { useTheme } from "@/hooks/use-theme";
 
-const KafkaScene = dynamic(() => import("@/components/scene/kafka-scene"), {
+const LabScene = dynamic(() => import("@/components/scene/kafka-scene"), {
   ssr: false,
-  loading: () => <div className="grid min-h-96 place-items-center">Loading Kafka…</div>,
+  loading: () => <div className="grid min-h-96 place-items-center">Loading interactive scene…</div>,
 });
 const LearningScene = dynamic(
   () => import("@/components/scene/learning-scene").then((module) => module.LearningScene),
@@ -36,6 +36,7 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
   const [sceneKey, setSceneKey] = useState(0);
   const [resetSignal, setResetSignal] = useState(0);
   const [activeTab, setActiveTab] = useState<string | undefined>(undefined);
+  const interactive = !!lesson.group || lesson.section === "Apache Kafka";
   const lessonIndex = chapters.findIndex(item => item.id === lesson.id);
   const previous = chapters[lessonIndex - 1];
   const next = chapters[lessonIndex + 1];
@@ -89,7 +90,7 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
       <div className="mx-auto flex max-w-[1600px] flex-1 flex-col lg:flex-row">
         <Sidebar chapters={lessonChapters} />
         <main className="min-w-0 flex-1 px-3 py-6 sm:px-5 lg:px-8 lg:py-8">
-          <div className="mb-5 flex flex-wrap items-center gap-3"><Chip>{lesson.section}</Chip>{lesson.section !== "Apache Kafka" && <Chip>{lesson.visual} model</Chip>}<Chip>{number} of {section.length}</Chip></div>
+          <div className="mb-5 flex flex-wrap items-center gap-3"><Chip>{lesson.section}</Chip>{lesson.group && <Chip>{lesson.group}</Chip>}{!interactive && <Chip>{lesson.visual} model</Chip>}<Chip>{number} of {section.length}</Chip></div>
           <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[var(--brand)]">{lesson.section} · Concept {String(number).padStart(2, "0")}</p>
@@ -106,8 +107,8 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
             </div>
           </div>
           <motion.section initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: "easeOut" }} className="rounded-[32px] border border-[var(--border)] bg-[var(--panel)] p-1 sm:p-4 shadow-[0_25px_70px_rgba(15,23,42,0.12)]">
-            {lesson.section === "Apache Kafka" ? (
-              <KafkaScene key={lesson.id} id={lesson.id} theme={theme} />
+            {interactive ? (
+              <LabScene key={lesson.id} id={lesson.id} theme={theme} />
             ) : <>
             <LearningScene key={`${lesson.id}-${sceneKey}`} lesson={lesson} playing={playing} autoRotate={autoRotate} resetSignal={resetSignal} theme={theme} />
             <div className="pb-1 pt-2 sm:px-2 sm:pb-2 sm:pt-4">
@@ -123,8 +124,9 @@ export function LearningLessonPage({ lesson }: { lesson: LearningLesson }) {
             </>}
           </motion.section>
           <div className="mt-8"><InformationTabs tabs={tabs} activeTabId={activeTab} onChange={setActiveTab} /></div>
+          {lesson.related && <div className="mt-6 flex flex-wrap items-center gap-3 text-sm"><strong>Related lessons</strong>{lesson.related.map(id => <a key={id} className="rounded-full border border-[var(--border)] px-3 py-2 hover:text-[var(--brand)]" href={routeFor(id)}>{chapters.find(c=>c.id===id)?.title}</a>)}</div>}
           <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {lesson.section !== "Apache Kafka" && lesson.actors.map((actor, index) => (
+            {!interactive && lesson.actors.map((actor, index) => (
               <article key={actor.label} className="rounded-[24px] border border-[var(--border)] bg-[var(--panel)] p-5">
                 <p className="text-xs uppercase tracking-[0.12em] text-[var(--brand)]">{String(index + 1).padStart(2, "0")} · {actor.role}</p>
                 <p className="mt-3 text-lg font-semibold text-[var(--text)]">{actor.label}</p>

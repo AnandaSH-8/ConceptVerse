@@ -105,10 +105,40 @@ Browser verification and any remaining checks are recorded separately below.
 
 - [x] Regions & Availability Zones (`aws-regions`)
 - [x] VPCs & subnets (`aws-vpc`)
-- [x] EC2 instances (`aws-ec2`)
-- [x] S3 objects (`aws-s3`)
+- [x] EC2 instances & machine images (`aws-ec2`)
+- [x] S3 objects & versioning (`aws-s3`)
 - [x] IAM roles & policies (`aws-iam`)
 - [x] Lambda triggers (`aws-lambda`)
+- [x] Route tables & internet gateways (`aws-routes`)
+- [x] NAT gateways (`aws-nat`)
+- [x] Security groups & network access control lists (`aws-firewalls`)
+- [x] VPC endpoints (`aws-endpoints`)
+- [x] VPC peering & Transit Gateway (`aws-peering`)
+- [x] Route 53 & DNS failover (`aws-route53`)
+- [x] Application Load Balancer (`aws-alb`)
+- [x] Network Load Balancer (`aws-nlb`)
+- [x] EC2 Auto Scaling (`aws-scaling`)
+- [x] CloudFront & origins (`aws-cloudfront`)
+- [x] API Gateway (`aws-api-gateway`)
+- [x] Web Application Firewall (`aws-waf`)
+- [x] EBS volumes & snapshots (`aws-ebs`)
+- [x] EFS shared storage (`aws-efs`)
+- [x] S3 lifecycle & storage classes (`aws-lifecycle`)
+- [x] RDS Multi-AZ & read replicas (`aws-rds`)
+- [x] Aurora clusters (`aws-aurora`)
+- [x] DynamoDB keys & conditional writes (`aws-dynamodb`)
+- [x] ElastiCache (`aws-elasticache`)
+- [x] SQS & dead-letter queues (`aws-sqs`)
+- [x] SNS subscriptions (`aws-sns`)
+- [x] EventBridge rules (`aws-eventbridge`)
+- [x] Kinesis Data Streams (`aws-kinesis`)
+- [x] Step Functions (`aws-step-functions`)
+- [x] ECR & ECS on Fargate (`aws-ecs`)
+- [x] EKS & worker capacity (`aws-eks`)
+- [x] CloudFormation stacks (`aws-cloudformation`)
+- [x] CodePipeline & blue-green delivery (`aws-codepipeline`)
+- [x] CloudWatch metrics, logs & alarms (`aws-cloudwatch`)
+- [x] CloudTrail & change history (`aws-cloudtrail`)
 
 ## Docker
 
@@ -127,14 +157,64 @@ Browser verification and any remaining checks are recorded separately below.
 
 ## System Design
 
+- [x] Capacity, latency & throughput (`design-capacity`)
+- [x] Vertical and horizontal scaling (`design-scaling`)
+- [x] Stateless services & sessions (`design-sessions`)
 - [x] Load balancing (`design-lb`)
+- [x] Proxies & API gateways (`design-gateways`)
+- [x] Service discovery & health checks (`design-discovery`)
+- [x] Monoliths & microservices (`design-services`)
+- [x] REST & GraphQL (`design-rest-graphql`)
+- [x] Remote calls & gRPC streaming (`design-grpc`)
+- [x] Polling, server-sent events & WebSockets (`design-realtime`)
+- [x] Webhooks & event delivery (`design-webhooks`)
+- [x] Rate limiting algorithms (`design-limits`)
 - [x] Edge caching & CDNs (`design-cdn`)
+- [x] Cache-aside, write-through & write-back (`design-cache`)
+- [x] Cache invalidation & stampedes (`design-stampede`)
 - [x] Sharding (`design-sharding`)
+- [x] Consistent hashing (`design-hashing`)
+- [x] Replication & read consistency (`design-replication`)
+- [x] Concurrent writes & isolation (`design-isolation`)
+- [x] Network partitions & CAP (`design-cap`)
+- [x] Quorum reads & writes (`design-quorum`)
+- [x] Leader election & consensus (`design-consensus`)
+- [x] Distributed locks & fencing (`design-fencing`)
+- [x] Unique identifiers & clocks (`design-ids`)
+- [x] Queues, backpressure & load shedding (`design-queues`)
+- [x] Publish-subscribe & event-driven services (`design-pubsub`)
+- [x] Idempotency & retries (`design-idempotency`)
+- [x] Transactional outbox (`design-outbox`)
+- [x] Sagas & compensation (`design-sagas`)
+- [x] Event sourcing & CQRS (`design-cqrs`)
+- [x] Timeouts, backoff & jitter (`design-timeouts`)
 - [x] Circuit breakers (`design-failure`)
+- [x] Bulkheads & graceful degradation (`design-bulkheads`)
+- [x] Observability & distributed tracing (`design-tracing`)
+- [x] Canary releases & rollback (`design-canary`)
+- [x] Multi-region recovery (`design-recovery`)
+
+## Real-World Systems
+
+- [x] URL shortener (`system-url-shortener`)
+- [x] File storage and sync (`system-file-sync`)
+- [x] Photo processing (`system-photos`)
+- [x] Search engine (`system-search`)
+- [x] Real-time chat (`system-chat`)
+- [x] Notification service (`system-notifications`)
+- [x] Social media feed (`system-feed`)
+- [x] Video streaming (`system-video`)
+- [x] Online store (`system-online-store`)
+- [x] Payment processing (`system-payments`)
+- [x] Ticket booking (`system-tickets`)
+- [x] Ride booking (`system-rides`)
 
 ## Verification notes
 
-- Added plain-language introductions for all 96 topics and 11 sidebar categories. Checked every category toggle in Chrome at 320px and 1360px in both themes. Sampled lesson headers from 320px through 1360px and confirmed that Kafka Streams keeps a separate experiment prompt.
+- The AWS and System Design paths retain all ten existing addresses. The 74 additions bring the catalog to 170 lessons in 12 categories. All 84 scenarios use local, illustrative inputs. No external services or real charges are involved.
+- Run `node scripts/check-architecture.mjs` for the guides, all setting combinations, recovery cases and related links.
+
+- Added plain-language introductions for the original 96 topics and 11 sidebar categories. Checked every category toggle in Chrome at 320px and 1360px in both themes. Sampled lesson headers from 320px through 1360px and confirmed that Kafka Streams keeps a separate experiment prompt.
 
 - 43 original lessons reviewed and 29 added. No pending or blocked implementations.
 - Run `npm run lint`, then `npm run build`, then `node scripts/check-lessons.mjs`. All passed for 96 lesson pages. The last command compares each generated sidebar and its navigation labels and tabs with this list.

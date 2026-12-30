@@ -10,6 +10,7 @@ const lessons = learningLessons.map(lesson => ({
   id: lesson.id,
   title: lesson.title,
   category: lesson.section,
+  group: lesson.group,
 }));
 
 export const chapters: Chapter[] = [
